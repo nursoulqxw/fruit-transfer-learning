@@ -1,0 +1,10 @@
+run,group,accuracy,macro_f1
+resnet18_finetune_aug0_seed0,resnet18_finetune_aug0,0.21951219512195122,0.1274758284051441
+resnet18_finetune_aug1_seed0,resnet18_finetune_aug1,0.21951219512195122,0.14676301142466555
+resnet18_finetune_aug1_seed1,resnet18_finetune_aug1,0.2,0.12140819154758993
+resnet18_finetune_aug1_seed2,resnet18_finetune_aug1,0.17560975609756097,0.11538471145080113
+resnet18_frozen_aug1_seed0,resnet18_frozen_aug1,0.3170731707317073,0.261562984918357
+small_cnn_aug0_seed0,small_cnn_aug0,0.13170731707317074,0.04462239681700284
+small_cnn_aug1_seed0,small_cnn_aug1,0.11219512195121951,0.07239543362485747
+small_cnn_aug1_seed1,small_cnn_aug1,0.13658536585365855,0.10551953183532133
+small_cnn_aug1_seed2,small_cnn_aug1,0.15121951219512195,0.09181308333850706

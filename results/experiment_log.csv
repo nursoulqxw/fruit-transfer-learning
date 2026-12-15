@@ -1,0 +1,11 @@
+run,model,seed,augment,lr,epochs,best_epoch,best_val_f1,minutes,device,torch,notes
+small_cnn_aug0_seed42,small_cnn,42,False,0.001,1,1,0.8415,0.23,Tesla T4,2.14.1+cu130,
+small_cnn_aug1_seed0,small_cnn,0,True,0.001,10,10,0.9257,4.72,Tesla T4,2.14.1+cu130,
+small_cnn_aug1_seed1,small_cnn,1,True,0.001,10,7,0.9115,4.68,Tesla T4,2.14.1+cu130,
+small_cnn_aug1_seed2,small_cnn,2,True,0.001,10,4,0.9039,4.68,Tesla T4,2.14.1+cu130,
+resnet18_finetune_aug1_seed0,resnet18_finetune,0,True,0.0001,10,3,1.0,5.06,Tesla T4,2.14.1+cu130,
+resnet18_finetune_aug1_seed1,resnet18_finetune,1,True,0.0001,10,3,1.0,4.88,Tesla T4,2.14.1+cu130,
+resnet18_finetune_aug1_seed2,resnet18_finetune,2,True,0.0001,10,7,1.0,5.02,Tesla T4,2.14.1+cu130,
+resnet18_frozen_aug1_seed0,resnet18_frozen,0,True,0.001,10,9,0.976,4.58,Tesla T4,2.14.1+cu130,
+resnet18_finetune_aug0_seed0,resnet18_finetune,0,False,0.0001,10,4,1.0,3.01,Tesla T4,2.14.1+cu130,
+small_cnn_aug0_seed0,small_cnn,0,False,0.001,10,9,0.9857,2.01,Tesla T4,2.14.1+cu130,
