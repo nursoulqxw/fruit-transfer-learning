@@ -10,3 +10,5 @@ __pycache__/
 
 # model weights (shared by link, too big for git)
 *.pt
+
+fruits-360-100x100/
