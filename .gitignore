@@ -1,0 +1,12 @@
+# training data is public and big, so it stays out of git
+data/train_val/
+
+# Python / uv
+.venv/
+__pycache__/
+
+# macOS system files
+.DS_Store
+
+# model weights (shared by link, too big for git)
+*.pt
