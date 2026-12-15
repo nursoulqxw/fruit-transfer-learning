@@ -1,60 +1,94 @@
 """Download real-scene fruit photos from Open Images V7 for train and val.
 
+Uses the human-verified image-level labels of Open Images V7.
 Images: CC BY 2.0 (authors listed by Open Images), labels: CC BY 4.0.
 Source: https://storage.googleapis.com/openimages/web/index.html
 """
 import os
 import random
-import shutil
-
-import fiftyone.zoo as foz
+import subprocess
+import urllib.request
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 
 DST = "data/train_val_oi"
-PER_CLASS = 400        # images asked from Open Images per class
-VAL_SHARE = 0.2        # 20% of the kept images go to val
+PER_CLASS = 300        # at most this many photos per class
+VAL_SHARE = 0.2        # 20% of the photos of each class go to val
 SEED = 42
 
-# my class name -> Open Images class name
+# my class name -> Open Images label id
 CLASSES = {
-    "apple": "Apple",
-    "banana": "Banana",
-    "clementine": "Clementine",
-    "grape": "Grape",
-    "lemon": "Lemon (plant)",
-    "mandarin": "Mandarin orange",
-    "pear": "Pear",
+    "apple": "/m/014j1m",
+    "banana": "/m/09qck",
+    "clementine": "/m/0l7hb",
+    "grape": "/m/0388q",
+    "lemon": "/m/09k_b",
+    "mandarin": "/m/01b4k8",
+    "pear": "/m/061_f",
 }
-OI_NAMES = set(CLASSES.values())
+ID_TO_CLASS = {v: k for k, v in CLASSES.items()}
+
+LABELS_URL = "https://storage.googleapis.com/openimages/v7/oidv7-{}-annotations-human-imagelabels.csv"
+IMAGE_URL = "https://open-images-dataset.s3.amazonaws.com/{}/{}.jpg"
+SPLITS = ["train", "validation", "test"]   # Open Images splits, all used as one pool
+
+
+def positive_labels(split):
+    """Rows 'ImageID,Source,LabelName,1' for my 7 labels only (grep is much faster than Python)."""
+    name = "val" if split == "validation" else split
+    pattern = "|".join(f",{label},1" for label in CLASSES.values())
+    cmd = f"curl -sL {LABELS_URL.format(name)} | grep -E '{pattern}'"
+    out = subprocess.run(cmd, shell=True, capture_output=True, text=True).stdout
+    return [line.split(",") for line in out.splitlines()]
+
+
+def download(job):
+    url, path = job
+    try:
+        urllib.request.urlretrieve(url, path)
+        return True
+    except Exception:
+        return False
 
 
 def main():
     random.seed(SEED)
-    for cls, oi_name in CLASSES.items():
-        ds = foz.load_zoo_dataset(
-            "open-images-v7",
-            split="train",
-            label_types=["classifications"],
-            classes=[oi_name],
-            max_samples=PER_CLASS,
-            shuffle=True,
-            seed=SEED,
-            dataset_name=f"oi_{cls}",
-        )
-        # keep a photo only if, of my 7 classes, it shows this one class alone
-        paths = []
-        for sample in ds:
-            labels = {c.label for c in sample.positive_labels.classifications}
-            if labels & OI_NAMES == {oi_name}:
-                paths.append(sample.filepath)
 
-        random.shuffle(paths)
-        n_val = int(len(paths) * VAL_SHARE)
-        for split, part in [("val", paths[:n_val]), ("train", paths[n_val:])]:
+    # 1. which of my 7 classes each image shows
+    image_classes = defaultdict(set)
+    image_split = {}
+    for split in SPLITS:
+        rows = positive_labels(split)
+        print(f"{split:10} {len(rows)} label rows")
+        for image_id, _source, label, _conf in rows:
+            image_classes[image_id].add(ID_TO_CLASS[label])
+            image_split[image_id] = split
+
+    # 2. keep images with exactly one of my classes, so the label is not ambiguous
+    per_class = defaultdict(list)
+    for image_id, classes in sorted(image_classes.items()):
+        if len(classes) == 1:
+            per_class[classes.pop()].append(image_id)
+
+    # 3. sample, split into train/val, download
+    jobs = []
+    for cls in CLASSES:
+        ids = per_class[cls]
+        random.shuffle(ids)
+        ids = ids[:PER_CLASS]
+        n_val = int(len(ids) * VAL_SHARE)
+        for split, part in [("val", ids[:n_val]), ("train", ids[n_val:])]:
             out_dir = os.path.join(DST, split, cls)
             os.makedirs(out_dir, exist_ok=True)
-            for p in part:
-                shutil.copy(p, out_dir)
-        print(f"{cls:10} kept {len(paths):4}  train {len(paths) - n_val:4}  val {n_val:4}")
+            for image_id in part:
+                jobs.append((IMAGE_URL.format(image_split[image_id], image_id),
+                             os.path.join(out_dir, f"{image_id}.jpg")))
+        print(f"{cls:10} available {len(per_class[cls]):5}  using {len(ids):4}  "
+              f"train {len(ids) - n_val:4}  val {n_val:4}")
+
+    with ThreadPoolExecutor(max_workers=32) as pool:
+        ok = sum(pool.map(download, jobs))
+    print(f"downloaded {ok} of {len(jobs)} images to {DST}")
 
 
 if __name__ == "__main__":
