@@ -54,15 +54,17 @@ def main():
     parser.add_argument("--epochs", type=int, default=10)
     parser.add_argument("--lr", type=float, default=None)
     parser.add_argument("--batch_size", type=int, default=32)
+    parser.add_argument("--data", default="data/train_val")
+    parser.add_argument("--tag", default="", help="prefix for run name, e.g. v2_")
     args = parser.parse_args()
 
     lr = args.lr or DEFAULT_LR[args.model]
-    run_name = f"{args.model}_aug{int(args.augment)}_seed{args.seed}"
+    run_name = f"{args.tag}{args.model}_aug{int(args.augment)}_seed{args.seed}"
     set_seed(args.seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     train_loader, val_loader, classes = get_train_val_loaders(
-        batch_size=args.batch_size, augment=args.augment, seed=args.seed)
+        root=args.data, batch_size=args.batch_size, augment=args.augment, seed=args.seed)
     model = build_model(args.model, len(classes)).to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     optimizer = torch.optim.Adam(params, lr=lr)

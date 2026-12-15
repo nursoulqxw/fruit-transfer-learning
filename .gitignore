@@ -1,5 +1,6 @@
 # training data is public and big, so it stays out of git
 data/train_val/
+data/train_val_oi/
 
 # Python / uv
 .venv/

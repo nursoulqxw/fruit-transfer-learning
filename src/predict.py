@@ -13,7 +13,7 @@ def main():
     parser.add_argument("--run", required=True)
     args = parser.parse_args()
 
-    model_name = args.run.split("_aug")[0]
+    model_name = args.run.split("_aug")[0].removeprefix("v2_")
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     test_loader, test_ds = get_test_loader()
