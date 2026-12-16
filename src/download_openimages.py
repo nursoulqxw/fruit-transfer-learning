@@ -7,9 +7,12 @@ Source: https://storage.googleapis.com/openimages/web/index.html
 import os
 import random
 import subprocess
+import time
 import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+
+from PIL import Image
 
 DST = "data/train_val_oi"
 PER_CLASS = 300        # at most this many photos per class
@@ -42,13 +45,30 @@ def positive_labels(split):
     return [line.split(",") for line in out.splitlines()]
 
 
-def download(job):
-    url, path = job
+def is_valid_image(path):
     try:
-        urllib.request.urlretrieve(url, path)
+        with Image.open(path) as img:
+            img.verify()
         return True
     except Exception:
         return False
+
+
+def download(job):
+    """Download one image; skip it if a valid copy exists; try 3 times."""
+    url, path = job
+    if os.path.exists(path) and is_valid_image(path):
+        return True
+    for attempt in range(3):
+        try:
+            urllib.request.urlretrieve(url, path)
+            if is_valid_image(path):
+                return True
+        except Exception:
+            time.sleep(2 * (attempt + 1))
+    if os.path.exists(path):
+        os.remove(path)          # never keep a broken file
+    return False
 
 
 def main():
@@ -86,9 +106,12 @@ def main():
         print(f"{cls:10} available {len(per_class[cls]):5}  using {len(ids):4}  "
               f"train {len(ids) - n_val:4}  val {n_val:4}")
 
-    with ThreadPoolExecutor(max_workers=32) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         ok = sum(pool.map(download, jobs))
     print(f"downloaded {ok} of {len(jobs)} images to {DST}")
+    for split in ["train", "val"]:
+        counts = {c: len(os.listdir(os.path.join(DST, split, c))) for c in CLASSES}
+        print(split, counts)
 
 
 if __name__ == "__main__":
