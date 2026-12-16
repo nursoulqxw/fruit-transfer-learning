@@ -8,6 +8,8 @@ import os
 import random
 import subprocess
 import time
+import shutil
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -15,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 DST = "data/train_val_oi"
+CACHE = "data/oi_cache"     # every downloaded image, before the split
 PER_CLASS = 300        # at most this many photos per class
 VAL_SHARE = 0.2        # 20% of the photos of each class go to val
 SEED = 42
@@ -55,7 +58,7 @@ def is_valid_image(path):
 
 
 def download(job):
-    """Download one image; skip it if a valid copy exists; try 3 times."""
+    """Download one image. True if a valid image is on disk afterwards."""
     url, path = job
     if os.path.exists(path) and is_valid_image(path):
         return True
@@ -64,11 +67,31 @@ def download(job):
             urllib.request.urlretrieve(url, path)
             if is_valid_image(path):
                 return True
+        except urllib.error.HTTPError as e:
+            if e.code in (403, 404):   # image removed from Open Images, do not retry
+                break
+            time.sleep(2 * (attempt + 1))
         except Exception:
             time.sleep(2 * (attempt + 1))
     if os.path.exists(path):
-        os.remove(path)          # never keep a broken file
+        os.remove(path)                # never keep a broken file
     return False
+
+
+def download_class(cls, ids, image_split, pool):
+    """Go through ids in order until PER_CLASS images are downloaded. Some are gone (404)."""
+    out_dir = os.path.join(CACHE, cls)
+    os.makedirs(out_dir, exist_ok=True)
+    got, tried = [], 0
+    while len(got) < PER_CLASS and tried < len(ids):
+        batch = ids[tried:tried + 64]
+        tried += len(batch)
+        jobs = [(IMAGE_URL.format(image_split[i], i), os.path.join(out_dir, f"{i}.jpg"))
+                for i in batch]
+        for image_id, ok in zip(batch, pool.map(download, jobs)):
+            if ok and len(got) < PER_CLASS:
+                got.append(image_id)
+    return got, tried
 
 
 def main():
@@ -90,28 +113,21 @@ def main():
         if len(classes) == 1:
             per_class[classes.pop()].append(image_id)
 
-    # 3. sample, split into train/val, download
-    jobs = []
-    for cls in CLASSES:
-        ids = per_class[cls]
-        random.shuffle(ids)
-        ids = ids[:PER_CLASS]
-        n_val = int(len(ids) * VAL_SHARE)
-        for split, part in [("val", ids[:n_val]), ("train", ids[n_val:])]:
-            out_dir = os.path.join(DST, split, cls)
-            os.makedirs(out_dir, exist_ok=True)
-            for image_id in part:
-                jobs.append((IMAGE_URL.format(image_split[image_id], image_id),
-                             os.path.join(out_dir, f"{image_id}.jpg")))
-        print(f"{cls:10} available {len(per_class[cls]):5}  using {len(ids):4}  "
-              f"train {len(ids) - n_val:4}  val {n_val:4}")
-
-    with ThreadPoolExecutor(max_workers=8) as pool:
-        ok = sum(pool.map(download, jobs))
-    print(f"downloaded {ok} of {len(jobs)} images to {DST}")
-    for split in ["train", "val"]:
-        counts = {c: len(os.listdir(os.path.join(DST, split, c))) for c in CLASSES}
-        print(split, counts)
+    # 3. download in a random (seeded) order, then split 80/20 into train/val
+    shutil.rmtree(DST, ignore_errors=True)
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        for cls in CLASSES:
+            ids = per_class[cls]
+            random.shuffle(ids)
+            got, tried = download_class(cls, ids, image_split, pool)
+            n_val = int(len(got) * VAL_SHARE)
+            for split, part in [("val", got[:n_val]), ("train", got[n_val:])]:
+                out_dir = os.path.join(DST, split, cls)
+                os.makedirs(out_dir, exist_ok=True)
+                for image_id in part:
+                    shutil.copy(os.path.join(CACHE, cls, f"{image_id}.jpg"), out_dir)
+            print(f"{cls:10} labeled {len(ids):5}  tried {tried:5}  downloaded {len(got):4}  "
+                  f"train {len(got) - n_val:4}  val {n_val:4}")
 
 
 if __name__ == "__main__":
