@@ -22,8 +22,33 @@ banana, lemon, mandarin, clementine, grape, apple, pear
 - Location data was turned off. No faces or personal information.
 - The test set is used only once, for the final evaluation. It is not used for training or for choosing models.
 
+## Training and validation data (v2)
+- Source: [Open Images V7](https://storage.googleapis.com/openimages/web/index.html),
+  human-verified image-level labels. Images: CC BY 2.0, labels: CC BY 4.0.
+- Script: `python src/download_openimages.py` (seed 42).
+- A photo is used only if, of my 7 classes, exactly one is labeled on it.
+  Many Open Images photos carry several citrus labels at once (clementine + mandarin
+  + tangerine), so these are dropped as ambiguous.
+- Photos removed from Open Images (HTTP 404) are skipped.
+- Up to 300 photos per class, split 80/20 into train/val at random (seed 42).
+  Each photo is in exactly one split.
+
+| class | train | val |
+|---|---|---|
+| apple | 240 | 60 |
+| banana | 240 | 60 |
+| clementine | 68 | 16 |
+| grape | 240 | 60 |
+| lemon | 240 | 60 |
+| mandarin | 66 | 16 |
+| pear | 240 | 60 |
+
+- No Open Images photo is in my test set: the test set contains only my own phone photos.
+- v1 used Fruits-360 instead (see `results/`, negative result).
+
 ## Labeling rules
-- Each photo contains one fruit class only.
+- The label is the fruit the photo was taken for. Some photos also show other fruits (for example an apple next to a lemon). They were kept as hard cases and are
+  analysed separately in the error analysis.
 - banana: any banana.
 - lemon: any lemon, whole or cut.
 - mandarin: fruit from batch A (bigger, deeper orange).
