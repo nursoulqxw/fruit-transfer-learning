@@ -81,7 +81,7 @@ One test photo per class (all predicted correctly by the final model, seed 2):
 |---|---|---|---|---|---|---|
 | <img src="data/test/banana/IMG_6310.jpg" width="110"> | <img src="data/test/lemon/IMG_6333.jpg" width="110"> | <img src="data/test/mandarin/IMG_6354.jpg" width="110"> | <img src="data/test/clementine/IMG_6519.jpg" width="110"> | <img src="data/test/grape/IMG_6522.jpg" width="110"> | <img src="data/test/apple/IMG_6432.jpg" width="110"> | <img src="data/test/pear/IMG_6450.jpg" width="110"> |
 
-67
+67 
 
 ## Method
 
@@ -289,7 +289,7 @@ Makefile, requirements.txt
 
 ## Weights
 
-The final model weights (`conf_sgd_strong_seed0/1/2.pt`, ~45 MB each) are not in git: [Google Drive](LINK).
+The final model weights (`conf_sgd_strong_seed0/1/2.pt`, ~45 MB each) are not in git: [Google Drive](https://drive.google.com/drive/folders/1mduWWrPpUpikVgdAb1g15ti6QRUBaYMk?usp=sharing).
 Put them into `checkpoints/`.
 
 ## AI use
