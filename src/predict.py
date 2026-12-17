@@ -11,9 +11,10 @@ from models import build_model
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--run", required=True)
+    parser.add_argument("--model", default=None)  # needed for new run names like conf_sgd_strong_seed0 67 anau mnau
     args = parser.parse_args()
 
-    model_name = args.run.split("_aug")[0].removeprefix("v2_")
+    model_name = args.model or args.run.split("_aug")[0].removeprefix("v2_")
     device = "cuda" if torch.cuda.is_available() else "cpu"
 
     test_loader, test_ds = get_test_loader()
