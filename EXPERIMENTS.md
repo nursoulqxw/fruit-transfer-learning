@@ -124,3 +124,22 @@ Decision: nothing is ≥ 0.02 better; SGD 1e-3 + full augmentation stays the bas
 - SGD 1e-3 + full keeps a higher mean score than strong crop, but the difference is < 0.02.
 - Both SGD configurations beat Adam 1e-4 on dev recall in the mean over 3 seeds.
 - Rule: choose the higher mean score; if the gap is < 0.02, keep full (the simpler, tested one).
+
+## Confirm result (3 seeds, mean ± std)
+| config | val F1 | dev recall | score |
+|---|---|---|---|
+| sgd_strong | 0.661 ± 0.018 | 0.652 ± 0.028 | 0.657 ± 0.007 |
+| adam_full  | 0.663 ± 0.003 | 0.616 ± 0.029 | 0.640 ± 0.016 |
+| sgd_full   | 0.648 ± 0.007 | 0.610 ± 0.051 | 0.629 ± 0.022 |
+
+- Rule: strong − full = 0.028 ≥ 0.02 → final config = SGD 1e-3 + strong aug.
+- My prediction (full ≥ strong) is rejected.
+- E01's "SGD beats Adam on dev" was seed-0 luck: over 3 seeds dev recall is 0.610 vs 0.616.
+- Dev noise: one photo ≈ 0.02 macro recall, so the 0.02 threshold ≈ 1 photo.
+- Not tested: Adam + strong. Strong's best epoch was 10 in all seeds, so it may need more epochs.
+- Reproducibility: all E01–E06 reruns matched the first runs to 4 decimals.
+
+## Predictions before E09 (test, run once)
+- Final model (sgd_strong, 3 seeds) test macro-F1 mean > 0.415 (v2 main), around 0.45.
+- Still a large gap from val (0.66) because of the domain gap.
+- Clementine vs mandarin will remain the worst pair (~70 train images each, visually near-identical).
