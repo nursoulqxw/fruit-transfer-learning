@@ -63,8 +63,11 @@ def main():
     errors = errors.sort_values("confidence", ascending=False)
     errors["p_true"] = [row[f"p_{row['true']}"] for _, row in errors.iterrows()]
     errors["cause"] = ""  # filled in by hand after looking at the photo
-    errors[["path", "true", "pred", "confidence", "p_true", "cause"]].to_csv(
-        f"{args.out}/errors.csv", index=False)
+    out = f"{args.out}/errors.csv"
+    if os.path.exists(out):  # keep the causes already labelled by hand
+        old = pd.read_csv(out).set_index("path")["cause"].dropna()
+        errors["cause"] = errors["path"].map(old).fillna("")
+    errors[["path", "true", "pred", "confidence", "p_true", "cause"]].to_csv(out, index=False)
 
     # 5. E11: confidence threshold -> coverage vs accuracy (descriptive, no threshold is chosen on test)
     correct = (df["true"] == df["pred"]).to_numpy()
