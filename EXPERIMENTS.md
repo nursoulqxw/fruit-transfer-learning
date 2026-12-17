@@ -1,0 +1,53 @@
+# Experiment protocol (written and committed before any of these runs)
+
+## Why
+v2 (ResNet18 fine-tuned on Open Images) reached val macro-F1 0.66 but test macro-F1 0.41.
+These experiments test *why*, and whether training choices can close part of that gap.
+Each experiment changes one thing and has a hypothesis written before running it.
+
+## Honesty note
+This protocol was written on 17 Dec 2026, after the v2 test evaluation.
+No test number is used for any decision below. The test set (`data/test/`, commit b57cb84)
+is evaluated **once more**, only for the final configuration (E09).
+
+## Data
+| Set | Source | Size | Used for |
+|---|---|---|---|
+| train | Open Images (`src/download_openimages.py`) | 1376 | training |
+| val | Open Images, stratified 20%, seed 42 | 332 | best epoch inside a run |
+| dev | **new** phone photos, taken 17 Dec 2026 | 50 (apple 15, pear 18, lemon 17) | choosing between configurations |
+| test | my phone photos, commit b57cb84 | 205 | final answer, once |
+
+Dev limitations: only 3 of 7 classes (the fruits I had at home); may show the same physical
+fruits as the test set; same labeling rule as the test set.
+
+## Selection rule
+**score = (val macro-F1 + dev recall) / 2**
+- val macro-F1 (7 classes) stops the model from dropping classes.
+- dev recall = mean per-class accuracy on apple, pear, lemon (a prediction of any other class is wrong).
+  Using dev alone would reward a model that predicts apple/pear/lemon for everything.
+- A change is adopted only if it improves the score by **≥ 0.02** over the current baseline
+  (one dev photo ≈ 0.02); otherwise the simpler option is kept.
+- Experiments run in order; each winner becomes the baseline for the next one.
+
+## Baseline (start)
+ResNet18 fine-tune, Adam, lr 1e-4, batch 32, 10 epochs, full augmentation, constant lr, seed 0.
+
+## Experiments
+| ID | Changes | Options | Hypothesis |
+|---|---|---|---|
+| E01 | optimizer, lr | Adam 1e-5 / 1e-4 / 1e-3; AdamW 1e-4 (wd 0.01); SGD m=0.9 × 1e-3 / 1e-2 / 1e-1 | 1e-3 destroys pretrained features, 1e-5 learns too slowly in 10 epochs; SGD below Adam in 10 epochs |
+| E05 | how to fine-tune | full fine-tune; LP-FT (3 epochs frozen, then all); backbone lr ×0.1 of head lr; 1-epoch warmup + cosine | in v1 frozen beat fine-tune: fine-tuning distorts pretrained features under domain shift (Kumar et al., ICLR 2022). LP-FT should help on dev more than on val |
+| E06 | augmentation | none; geometric only; color only; full; strong crop (scale 0.25–1) | test/dev fruits are small and off-center, so strong crop should help on dev; color jitter matters less |
+| E04 | regularization (optional) | label smoothing 0 / 0.1 | less overconfident, small gain on dev |
+| E03 | capacity (optional) | ResNet18 / ResNet50 / EfficientNet-B0 | bigger models overfit 1376 images on val, but may transfer better to dev |
+| Confirm | top 2 configurations by score | seeds 0, 1, 2 | the winner on one seed may be noise |
+| E07 | data amount | 25% / 50% / 100% of train × 3 seeds, final config | if F1 still rises at 100%, more data is the next step |
+| E08 | ensemble, TTA | mean of 3 seeds; + horizontal flip | ensembling reduces the large seed spread seen on test (± 0.057) |
+| E09 | **final test, once** | final config × 3 seeds vs current main (0.415 ± 0.057) | does the dev gain transfer to the test set? |
+| E10 | robustness | test with rotation / brightness / blur / crop | which shooting condition hurts most |
+| E11 | confidence threshold | reject if confidence < t, t = 0…0.9 | accuracy on accepted photos rises as coverage falls |
+| E12 | errors + Grad-CAM | 10+ errors grouped by cause | wrong predictions look at background, bags, other fruits |
+| E13 | feature map | PCA of ResNet features: Open Images vs dev vs test | the domain gap is visible as separate clusters |
+
+All runs are logged in `results/experiment_log.csv`, including failed ones.
