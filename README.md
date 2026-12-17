@@ -12,9 +12,9 @@ banana, lemon, mandarin, clementine, grape, apple, pear
 ## Test set
 - 205 photos, all taken by me with an iPhone on Dec 14–15, 2026.
 - Per class: banana 25, lemon 25, mandarin 23, clementine 28, grape 38, apple 30, pear 36.
-- Different fruits per class: 5 bananas, 3 lemons, ??? mandarins, ??? clementines,
-  1 bunch of black grapes (split into smaller bunches), ??? apples (red, green, yellow),
-  ??? pears (different colors and sizes).
+- Different fruits per class: 5 bananas, 3 lemons, 4 mandarins, 4 clementines,
+  1 bunch of black grapes (split into smaller bunches), 3 apples (red, green, yellow),
+  3 pears (different colors and sizes).
 - Different light, angles, distances and backgrounds. Some hard photos
   (peeled, cut, partly hidden).
 - Photos were resized so the longest side is 1024 px (macOS `sips -Z 1024`),
