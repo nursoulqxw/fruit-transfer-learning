@@ -143,3 +143,14 @@ Decision: nothing is ≥ 0.02 better; SGD 1e-3 + full augmentation stays the bas
 - Final model (sgd_strong, 3 seeds) test macro-F1 mean > 0.415 (v2 main), around 0.45.
 - Still a large gap from val (0.66) because of the domain gap.
 - Clementine vs mandarin will remain the worst pair (~70 train images each, visually near-identical).
+
+## E09 result (test, run once)
+| model | test macro-F1 | test acc |
+|---|---|---|
+| final: SGD 1e-3 + strong aug (3 seeds) | 0.425 ± 0.036 | 0.460 ± 0.020 |
+| v2 main: Adam 1e-4 + full aug (3 seeds) | 0.415 ± 0.057 | 0.455 ± 0.037 |
+
+- Prediction "> 0.415" holds formally, "≈ 0.45" does not. +0.010 is well inside seed noise: no real test improvement, only lower variance.
+- Dev gain (+0.04) did not transfer: dev covers only 3 of 7 classes and is small (1 photo ≈ 0.02), so selection partly fit dev noise.
+- Conclusion: data source was the big lever (v1 0.13 → v2 0.42); optimizer and augmentation tuning moved test only within noise.
+- Test set not used for any further decision.
