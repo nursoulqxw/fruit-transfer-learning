@@ -53,4 +53,7 @@ ResNet18 fine-tune, Adam, lr 1e-4, batch 32, 10 epochs, full augmentation, const
 All runs are logged in `results/experiment_log.csv`, including failed ones.
 
 ## Predictions before E01 results
-- Mine: AdamW with 1e-4 lr will be the best.
+- Mine: AdamW 1e-4 will be the best. Reason: fine-tuned ResNet18 overfits (val loss rises after
+  epoch 3–5 while train loss falls to 0.11); weight decay regularizes, especially the new fc head, and AdamW applies it correctly (decoupled from Adam's per-weight scaling).
+  Rejected if AdamW's score is not at least 0.02 above Adam 1e-4.
+  Risk: lr·wd = 1e-6 per step, so the effect may be too small to see in 430 steps.
