@@ -1,4 +1,7 @@
 run,group,accuracy,macro_f1
+conf_sgd_strong_seed0,conf_sgd_strong,0.44390243902439025,0.3878631903164877
+conf_sgd_strong_seed1,conf_sgd_strong,0.48292682926829267,0.45947488359892447
+conf_sgd_strong_seed2,conf_sgd_strong,0.45365853658536587,0.42884388481193
 resnet18_finetune_aug0_seed0,resnet18_finetune_aug0,0.21951219512195122,0.1274758284051441
 resnet18_finetune_aug1_seed0,resnet18_finetune_aug1,0.21951219512195122,0.14676301142466555
 resnet18_finetune_aug1_seed1,resnet18_finetune_aug1,0.2,0.12140819154758993

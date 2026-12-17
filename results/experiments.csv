@@ -1,0 +1,25 @@
+run,model,seed,aug,epochs,lr,batch_size,exp,optim,wd,head_lr_mult,schedule,lpft,label_smoothing,train_frac,best_epoch,best_val_f1,dev_recall,score,minutes,device,torch
+conf_sgd_full_seed0,resnet18_finetune,0,full,10,0.001,32,Confirm,sgd,0.01,1.0,constant,0,0.0,1.0,7,0.6425,0.6649,0.6537,2.56,Tesla T4,2.11.0+cu130
+conf_sgd_full_seed1,resnet18_finetune,1,full,10,0.001,32,Confirm,sgd,0.01,1.0,constant,0,0.0,1.0,9,0.6562,0.5638,0.61,2.47,Tesla T4,2.11.0+cu130
+conf_sgd_full_seed2,resnet18_finetune,2,full,10,0.001,32,Confirm,sgd,0.01,1.0,constant,0,0.0,1.0,7,0.6466,0.602,0.6243,2.49,Tesla T4,2.11.0+cu130
+conf_sgd_strong_seed0,resnet18_finetune,0,strong,10,0.001,32,Confirm,sgd,0.01,1.0,constant,0,0.0,1.0,10,0.6551,0.6479,0.6515,2.36,Tesla T4,2.11.0+cu130
+conf_sgd_strong_seed1,resnet18_finetune,1,strong,10,0.001,32,Confirm,sgd,0.01,1.0,constant,0,0.0,1.0,10,0.682,0.6268,0.6544,2.37,Tesla T4,2.11.0+cu130
+conf_sgd_strong_seed2,resnet18_finetune,2,strong,10,0.001,32,Confirm,sgd,0.01,1.0,constant,0,0.0,1.0,10,0.6468,0.6819,0.6644,2.35,Tesla T4,2.11.0+cu130
+conf_adam_full_seed0,resnet18_finetune,0,full,10,0.0001,32,Confirm,adam,0.01,1.0,constant,0,0.0,1.0,5,0.6592,0.5946,0.6269,2.49,Tesla T4,2.11.0+cu130
+conf_adam_full_seed1,resnet18_finetune,1,full,10,0.0001,32,Confirm,adam,0.01,1.0,constant,0,0.0,1.0,9,0.6657,0.649,0.6574,2.49,Tesla T4,2.11.0+cu130
+conf_adam_full_seed2,resnet18_finetune,2,full,10,0.0001,32,Confirm,adam,0.01,1.0,constant,0,0.0,1.0,8,0.6639,0.6046,0.6342,2.48,Tesla T4,2.11.0+cu130
+e01_adam_1e-5,resnet18_finetune,0,full,10,1e-05,32,E01,adam,0.01,1.0,constant,0,0.0,1.0,10,0.5727,0.5802,0.5764,2.49,Tesla T4,2.11.0+cu130
+e01_adam_1e-4,resnet18_finetune,0,full,10,0.0001,32,E01,adam,0.01,1.0,constant,0,0.0,1.0,5,0.6592,0.5946,0.6269,2.47,Tesla T4,2.11.0+cu130
+e01_adam_1e-3,resnet18_finetune,0,full,10,0.001,32,E01,adam,0.01,1.0,constant,0,0.0,1.0,7,0.5284,0.459,0.4937,2.52,Tesla T4,2.11.0+cu130
+e01_adamw_1e-4,resnet18_finetune,0,full,10,0.0001,32,E01,adamw,0.01,1.0,constant,0,0.0,1.0,5,0.6578,0.5935,0.6256,2.44,Tesla T4,2.11.0+cu130
+e01_sgd_1e-3,resnet18_finetune,0,full,10,0.001,32,E01,sgd,0.01,1.0,constant,0,0.0,1.0,7,0.6425,0.6649,0.6537,2.44,Tesla T4,2.11.0+cu130
+e01_sgd_1e-2,resnet18_finetune,0,full,10,0.01,32,E01,sgd,0.01,1.0,constant,0,0.0,1.0,7,0.6347,0.5342,0.5845,2.52,Tesla T4,2.11.0+cu130
+e01_sgd_1e-1,resnet18_finetune,0,full,10,0.1,32,E01,sgd,0.01,1.0,constant,0,0.0,1.0,9,0.159,0.2824,0.2207,2.52,Tesla T4,2.11.0+cu130
+e05_lpft3,resnet18_finetune,0,full,10,0.001,32,E05,sgd,0.01,1.0,constant,3,0.0,1.0,9,0.6438,0.6438,0.6438,2.49,Tesla T4,2.11.0+cu130
+e05_headlr10,resnet18_finetune,0,full,10,0.001,32,E05,sgd,0.01,10.0,constant,0,0.0,1.0,7,0.6494,0.6264,0.6379,2.52,Tesla T4,2.11.0+cu130
+e05_cosine,resnet18_finetune,0,full,10,0.001,32,E05,sgd,0.01,1.0,cosine,0,0.0,1.0,7,0.6273,0.6194,0.6234,2.47,Tesla T4,2.11.0+cu130
+e06_aug_none,resnet18_finetune,0,none,10,0.001,32,E06,sgd,0.01,1.0,constant,0,0.0,1.0,6,0.6448,0.522,0.5834,1.98,Tesla T4,2.11.0+cu130
+e06_aug_geo,resnet18_finetune,0,geo,10,0.001,32,E06,sgd,0.01,1.0,constant,0,0.0,1.0,7,0.6479,0.6401,0.644,2.08,Tesla T4,2.11.0+cu130
+e06_aug_color,resnet18_finetune,0,color,10,0.001,32,E06,sgd,0.01,1.0,constant,0,0.0,1.0,10,0.6402,0.5194,0.5798,2.49,Tesla T4,2.11.0+cu130
+e06_aug_strong,resnet18_finetune,0,strong,10,0.001,32,E06,sgd,0.01,1.0,constant,0,0.0,1.0,10,0.6551,0.6479,0.6515,2.36,Tesla T4,2.11.0+cu130
+e05x_adam_lpft3,resnet18_finetune,0,full,10,0.0001,32,E05x,adam,0.01,1.0,constant,3,0.0,1.0,9,0.6611,0.5072,0.5842,2.46,Tesla T4,2.11.0+cu130
