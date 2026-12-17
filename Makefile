@@ -3,7 +3,7 @@ PY ?= python
 SEEDS = 0 1 2
 IMG ?= data/test/apple/IMG_6429.jpg
 
-.PHONY: install data train predict metrics analysis demo all
+.PHONY: install data train predict metrics analysis demo all report report-watch
 
 install:
 	$(PY) -m pip install -r requirements.txt
@@ -31,3 +31,9 @@ demo:                 ## make demo IMG=path/to/photo.jpg
 	$(PY) src/demo.py $(IMG) --threshold 0.8
 
 all: metrics analysis demo   ## everything that runs on a laptop without training
+
+report:               ## build report/report.pdf
+	typst compile report/report.typ
+
+report-watch:         ## rebuild the PDF on every save (Ctrl+C to stop)
+	typst watch report/report.typ
