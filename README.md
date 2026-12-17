@@ -72,3 +72,25 @@ banana, lemon, mandarin, clementine, grape, apple, pear
 ![grape](data/test/grape/IMG_???.jpg)
 ![apple](data/test/apple/IMG_???.jpg)
 ![pear](data/test/pear/IMG_???.jpg)
+
+## Where the model fails and how I would fix it
+
+Error analysis of the final model (`results/analysis/`, seed 2 = median test F1):
+112 of 205 test photos are wrong, but the true class is in the top-3 for 82% of photos.
+I labelled the 20 most confident mistakes by cause (`results/analysis/errors.csv`, `top20_errors.jpg`):
+
+| cause | count | example |
+|---|---|---|
+| other fruit present in the photo | 11 | clementine/IMG_6346: a big cut lemon next to a peeled clementine → "lemon" 0.98 |
+| tiny, cut or peeled fruit | 5 | grape/IMG_6374: one grape and two mandarin segments → "lemon" 0.81 |
+| unusual colour | 2 | pear/IMG_6518: a red pear → "apple" 0.89 |
+| distractor | 2 | banana/IMG_6316: photos of pears on a laptop screen → "pear" 0.93 |
+| clear single whole fruit | 0 | – |
+
+**Example: the red pear.** The shape is clearly a pear (long neck, stem), but the model says "apple" with 0.89 confidence.
+Most pears in the Open Images training data are green or yellow, and red objects there are mostly apples,
+so colour was the cheapest feature to lower the loss. ImageNet-trained CNNs are known to rely on colour and texture
+more than on shape (Geirhos et al., ICLR 2019). My augmentation used `hue=0.02`, which almost never changes colour,
+so nothing forced the model to look at shape.
+
+### Proposed fixes (not done because of time)

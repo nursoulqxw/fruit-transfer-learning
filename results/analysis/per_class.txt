@@ -1,0 +1,13 @@
+              precision    recall  f1-score   support
+
+       apple      0.447     0.567     0.500        30
+      banana      0.538     0.840     0.656        25
+  clementine      0.429     0.107     0.171        28
+       grape      1.000     0.158     0.273        38
+       lemon      0.268     0.760     0.396        25
+    mandarin      0.533     0.348     0.421        23
+        pear      0.655     0.528     0.585        36
+
+    accuracy                          0.454       205
+   macro avg      0.553     0.472     0.429       205
+weighted avg      0.583     0.454     0.425       205

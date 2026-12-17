@@ -154,3 +154,13 @@ Decision: nothing is ≥ 0.02 better; SGD 1e-3 + full augmentation stays the bas
 - Dev gain (+0.04) did not transfer: dev covers only 3 of 7 classes and is small (1 photo ≈ 0.02), so selection partly fit dev noise.
 - Conclusion: data source was the big lever (v1 0.13 → v2 0.42); optimizer and augmentation tuning moved test only within noise.
 - Test set not used for any further decision.
+
+## E12 finding: EXIF orientation (found while tracing one photo)
+- iPhone photos are stored sideways with an EXIF rotation tag; torchvision ImageFolder ignores it.
+- 177/205 test and 46/50 dev photos were fed to the model rotated by 90°.
+- Impact measured on dev only (final model, 3 seeds): dev recall 0.652 as fed vs 0.651 upright, so no mean effect (round fruit, RandomRotation(20) in training). Single photos can change a lot (test apple/IMG_6429: lemon 0.56 vs 0.88).
+- Test numbers are kept as reported (test used once). Fix for a real app: ImageOps.exif_transpose before resizing (src/demo.py --upright).
+
+## E12 result: error causes (20 most confident mistakes, seed 2)
+- other_fruit_present 11, tiny_or_partial 5, unusual_color 2, distractor 2, clear single whole fruit 0.
+- Top-1 accuracy 0.454, top-3 0.820: the true fruit is usually among the top guesses; the single-label metric punishes multi-fruit photos.
