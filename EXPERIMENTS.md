@@ -95,3 +95,32 @@ Decision: no option is ≥ 0.02 better; SGD 1e-3 (constant lr, one lr) stays the
 - strong crop is best on dev (dev/test fruits are small and off-center);
 - none overfits most (like v2 no-aug: train loss → 0.007);
 - E05x: LP-FT helps Adam more than SGD (score > 0.627 + 0.02).
+
+## E06 result (base: SGD 1e-3, seed 0) and E05x
+| run | val F1 | dev recall | score |
+|---|---|---|---|
+| full (baseline) | 0.642 | 0.665 | 0.654 |
+| strong crop | 0.655 | 0.648 | 0.652 |
+| geo only | 0.648 | 0.640 | 0.644 |
+| none | 0.645 | 0.522 | 0.583 |
+| color only | 0.640 | 0.519 | 0.580 |
+| E05x: Adam 1e-4 + LP-FT 3 | 0.661 | 0.507 | 0.584 |
+
+Decision: nothing is ≥ 0.02 better; SGD 1e-3 + full augmentation stays the baseline.
+- Augmentation barely changes val (0.640–0.655) but changes dev a lot: without geometric
+  augmentation dev recall is ~0.52, with it 0.64–0.67 (+0.12, ~6 of 50 photos).
+  Open Images val alone would have said "augmentation does not matter".
+- Geometric augmentation does the work (color ≈ none, geo ≈ full): dev fruits are small,
+  off-center and rotated; colors are similar in both domains.
+- Strong crop: best epoch is the last one and val loss still falls, so it may need more than
+  10 epochs (not tested).
+- E05x is not a fair LP-FT test: with lr 1e-4 the head barely learned in 3 epochs
+  (val F1 0.255), so the LP phase was wasted.
+- Prediction check: "strong best on dev" rejected; "none overfits most" confirmed
+  (train loss 0.084); "LP-FT helps Adam" rejected, with the caveat above.
+- E04 and E03 (optional) were not run because of time.
+
+## Predictions before Confirm
+- SGD 1e-3 + full keeps a higher mean score than strong crop, but the difference is < 0.02.
+- Both SGD configurations beat Adam 1e-4 on dev recall in the mean over 3 seeds.
+- Rule: choose the higher mean score; if the gap is < 0.02, keep full (the simpler, tested one).
