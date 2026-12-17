@@ -130,6 +130,95 @@ Test set: 205 own photos, evaluated **once**. Metric: macro-F1 (mean ± std over
 - **Experiments after v2** (optimizer, learning rate, LP-FT, schedule, augmentation, 3-seed confirmation) are in `EXPERIMENTS.md`, with predictions committed before each result. Main lesson: tuning moved the test score only within seed noise (0.415 → 0.425); the data source was the big lever.
 - Figures: `results/analysis/confusion_matrix.png`, `results/analysis/curves.png`.
 
+## What we measure and how to read the outputs
+
+### The metrics
+
+| metric | what it measures | why we use it | example from this project |
+|---|---|---|---|
+| **accuracy** | share of photos where the top answer is right | easy to understand | 0.460: 94 of 205 photos right |
+| **precision** (per class) | of the photos the model called X, how many really are X | shows "false alarms" | lemon 0.268: most "lemon" answers are wrong, lemon is where errors go |
+| **recall** (per class) | of the real X photos, how many the model found | shows "missed" photos | grape 0.158: 32 of 38 grape photos were missed |
+| **F1** (per class) | 2·P·R / (P + R), the harmonic mean | low if *either* precision or recall is low | grape: P = 1.00, R = 0.158 → F1 = 0.273 |
+| **macro-F1** (main metric) | the plain average of the 7 per-class F1 scores | every fruit counts the same, no matter how many photos it has (grape 38, mandarin 23); a model cannot score well by always guessing the biggest class | (0.500 + 0.656 + 0.171 + 0.273 + 0.396 + 0.421 + 0.585) / 7 = **0.429** |
+| **mean ± std over seeds** | the same run repeated with seeds 0, 1, 2 | a seed changes initialisation and data order; a difference smaller than the std is noise | final model 0.425 ± 0.036 |
+| **top-k accuracy** | is the true class among the k most likely answers | a fair view when photos contain several fruits | top-1 0.454, top-3 0.820 |
+| **coverage / accuracy at a threshold** | answer only if confidence ≥ t, otherwise say "not sure" | how a real app could avoid wrong answers | t = 0.8: answers 36% of photos, 73% of them right |
+| **dev recall** | macro recall on 50 new photos of apple, pear, lemon | a second selection set from my own phone, used together with val F1 to choose settings | see `EXPERIMENTS.md` |
+
+**Validation vs test.** Validation (Open Images) was used for every choice: best epoch, settings. The test set (my photos) was used once. Val F1 0.66 vs test F1 0.43 is the **domain gap**: the model is good on photos like its training data and worse on mine.
+
+### `make metrics`: scores from the saved predictions
+
+Reads every `results/predictions/*.csv` (one row per test photo: true class, predicted class, 7 probabilities) and recomputes the scores, so no number in this README depends on a model run.
+
+```
+                          accuracy               macro_f1
+                              mean     std count     mean     std count
+conf_sgd_strong             0.4602  0.0203     3   0.4254  0.0359     3   <- final model
+v2_resnet18_finetune_aug1   0.4553  0.0373     3   0.4148  0.0565     3
+v2_resnet18_frozen_aug1     0.4341     NaN     1   0.3851     NaN     1
+v2_small_cnn_aug1           0.1902  0.0176     3   0.1114  0.0152     3   <- from scratch
+small_cnn_aug1              0.1333  0.0197     3   0.0899  0.0166     3   <- v1 (Fruits-360)
+```
+`NaN` std means only one seed was run.
+
+### `make analysis`: where the final model fails
+
+**Per-class report** (seed 2, the median seed):
+```
+              precision    recall  f1-score   support
+       apple      0.447     0.567     0.500        30
+      banana      0.538     0.840     0.656        25
+  clementine      0.429     0.107     0.171        28
+       grape      1.000     0.158     0.273        38
+       lemon      0.268     0.760     0.396        25
+    mandarin      0.533     0.348     0.421        23
+        pear      0.655     0.528     0.585        36
+   macro avg      0.553     0.472     0.429       205
+```
+- Banana is the easiest (unique shape). Clementine and grape are the hardest.
+- **Grape: precision 1.00, recall 0.16.** When the model says "grape" it is always right, but it almost never says it. In Open Images, grapes are bunches; in my photos they are often one or two berries.
+- **Lemon: recall 0.76, precision 0.27.** Lemon "absorbs" other classes (19 clementines, 12 grapes). Many of those photos really contain a cut lemon.
+
+**Most frequent confusions** (true → predicted): clementine → lemon 19, grape → lemon 12, grape → banana 11, pear → apple 10.
+
+**Confidence threshold:**
+```
+ threshold  coverage  accuracy_on_kept
+       0.0     1.000             0.454
+       0.5     0.698             0.524
+       0.8     0.361             0.730
+       0.9     0.254             0.808
+mean confidence: correct 0.775, wrong 0.587
+```
+Higher confidence means more often right, so confidence carries useful information. This table is descriptive: the threshold was not tuned on the test set.
+
+**Single fruit vs several fruits in the photo** (`data/test_multi_fruit.csv`, labelled by hand after the test run):
+```
+single-fruit photos: 117, multi-fruit photos: 88
+                                 accuracy        macro_f1
+final ResNet18 FT    single       0.578 ± 0.039   0.540 ± 0.054
+                     multi        0.303 ± 0.017   0.241 ± 0.015
+SmallCNN (v2)        single       0.197 ± 0.015   0.086 ± 0.018
+                     multi        0.182 ± 0.023   0.115 ± 0.013
+```
+On photos with one fruit the final model is about twice as good as on photos with several. SmallCNN is near chance on both, so it shows no gap. Caveat: the class mix differs between the subsets (21 of 38 grape photos are multi-fruit).
+
+**Files:** `confusion_matrix.png` (rows = true class, columns = predicted, the diagonal is correct), `curves.png` (train/val loss and val F1 per epoch for the final model and SmallCNN), `errors.csv` (all 112 errors, the 20 most confident labelled by cause), `top20_errors.jpg`.
+
+### `make demo`: one photo through the model
+
+```
+$ make demo IMG=data/test/apple/IMG_6429.jpg
+lemon       0.560
+apple       0.293
+pear        0.084
+answer: not sure (top confidence 0.560 < threshold 0.8)
+```
+The steps are the same as for the test set: open the photo → RGB → resize to 224×224 → normalise with ImageNet mean/std → ResNet18 → softmax over 7 classes → top-3. The numbers match the row of this photo in `results/predictions/conf_sgd_strong_seed2.csv`. Here the true class (apple) is second. The photo shows an apple *and* a lemon, and the threshold correctly turns the answer into "not sure".
+
+
 ## How to reproduce
 
 Training ran on Kaggle (Tesla T4, torch 2.11, ~2.5 min per run). Analysis and demo run on a laptop (CPU or Apple MPS).
