@@ -57,3 +57,41 @@ All runs are logged in `results/experiment_log.csv`, including failed ones.
   epoch 3–5 while train loss falls to 0.11); weight decay regularizes, especially the new fc head, and AdamW applies it correctly (decoupled from Adam's per-weight scaling).
   Rejected if AdamW's score is not at least 0.02 above Adam 1e-4.
   Risk: lr·wd = 1e-6 per step, so the effect may be too small to see in 430 steps.
+
+## E01 result (seed 0)
+| run | val F1 | dev recall | score |
+|---|---|---|---|
+| SGD 1e-3 | 0.642 | 0.665 | 0.654 |
+| Adam 1e-4 (baseline) | 0.659 | 0.595 | 0.627 |
+| AdamW 1e-4 | 0.658 | 0.593 | 0.626 |
+| SGD 1e-2 | 0.635 | 0.534 | 0.584 |
+| Adam 1e-5 | 0.573 | 0.580 | 0.576 |
+| Adam 1e-3 | 0.528 | 0.459 | 0.494 |
+| SGD 1e-1 | 0.159 | 0.282 | 0.221 |
+
+Decision: SGD 1e-3 is +0.027 over the baseline (≥ 0.02), so it is the new baseline.
+- My AdamW prediction is rejected: −0.001, curves almost identical (weight decay shrank weights ~0.04%).
+- Claude's "SGD 1e-3 underfits" is rejected: it overfits less (val loss stays ~0.85, Adam's rises to 1.08).
+  Likely reason: Adam moves every weight by ~lr, SGD moves weights with small gradients
+  (early layers) very little, so pretrained features are kept; this helps on dev (+0.07), not on val.
+- SGD 1e-1 diverged (val loss 3768 in epoch 1), then stayed near chance.
+- Adam 1e-4 reproduced the v2 seed-0 run exactly (same losses), so runs are deterministic.
+
+## E05 result (base: SGD 1e-3, full aug, seed 0)
+| run | val F1 | dev recall | score |
+|---|---|---|---|
+| baseline (e01_sgd_1e-3) | 0.642 | 0.665 | 0.654 |
+| LP-FT, 3 epochs | 0.644 | 0.644 | 0.644 |
+| head lr ×10 | 0.649 | 0.626 | 0.638 |
+| warmup + cosine | 0.627 | 0.619 | 0.623 |
+
+Decision: no option is ≥ 0.02 better; SGD 1e-3 (constant lr, one lr) stays the baseline.
+- LP-FT hypothesis not supported here: SGD already barely changes early layers, so there is
+  little feature distortion left to prevent. Tested only with SGD (see E05x).
+- Head lr 1e-2 is unstable (val loss 1.06 → 1.63 → 1.21), like SGD 1e-2 in E01.
+- Cosine decays lr to ~0 in 10 epochs; val F1 is flat from epoch 7 (under-training).
+
+## Predictions before E06
+- strong crop is best on dev (dev/test fruits are small and off-center);
+- none overfits most (like v2 no-aug: train loss → 0.007);
+- E05x: LP-FT helps Adam more than SGD (score > 0.627 + 0.02).
