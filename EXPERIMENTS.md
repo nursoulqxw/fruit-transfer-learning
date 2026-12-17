@@ -51,3 +51,6 @@ ResNet18 fine-tune, Adam, lr 1e-4, batch 32, 10 epochs, full augmentation, const
 | E13 | feature map | PCA of ResNet features: Open Images vs dev vs test | the domain gap is visible as separate clusters |
 
 All runs are logged in `results/experiment_log.csv`, including failed ones.
+
+## Predictions before E01 results
+- Mine: AdamW with 1e-4 lr will be the best.
