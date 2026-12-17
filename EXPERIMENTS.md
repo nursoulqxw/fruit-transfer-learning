@@ -164,3 +164,8 @@ Decision: nothing is ≥ 0.02 better; SGD 1e-3 + full augmentation stays the bas
 ## E12 result: error causes (20 most confident mistakes, seed 2)
 - other_fruit_present 11, tiny_or_partial 5, unusual_color 2, distractor 2, clear single whole fruit 0.
 - Top-1 accuracy 0.454, top-3 0.820: the true fruit is usually among the top guesses; the single-label metric punishes multi-fruit photos.
+
+## E12b: single-fruit vs multi-fruit photos
+- Labelled after E09, for analysis only: multi = 1 if another fruit or vegetable is visible (88 of 205). File: data/test_multi_fruit.csv.
+- Final model (3 seeds): single 0.578 acc / 0.540 macro-F1, multi 0.303 / 0.241. SmallCNN: 0.197 / 0.086 vs 0.182 / 0.115 (near chance on both).
+- Confirms the error analysis: multiple fruits in one photo are the main failure. Caveat: the class mix differs between subsets (21 of 38 grape photos are multi).

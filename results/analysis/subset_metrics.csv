@@ -1,0 +1,9 @@
+,,accuracy,accuracy,macro_f1,macro_f1
+,,mean,std,mean,std
+model,subset,,,,
+"SmallCNN from scratch (v2, aug)",all,0.19,0.018,0.111,0.015
+"SmallCNN from scratch (v2, aug)",multi,0.182,0.023,0.115,0.013
+"SmallCNN from scratch (v2, aug)",single,0.197,0.015,0.086,0.018
+"final: ResNet18 FT, SGD + strong aug",all,0.46,0.02,0.425,0.036
+"final: ResNet18 FT, SGD + strong aug",multi,0.303,0.017,0.241,0.015
+"final: ResNet18 FT, SGD + strong aug",single,0.578,0.039,0.54,0.054
