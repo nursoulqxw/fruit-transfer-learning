@@ -213,6 +213,19 @@ so colour was the cheapest feature to lower the loss. ImageNet-trained CNNs are 
 more than on shape (Geirhos et al., ICLR 2019). My augmentation used `hue=0.02`, which almost never changes colour,
 so nothing forced the model to look at shape.
 
+**Why black grapes become "apple", "banana" or "pear"** (`make explain` → `src/explain_grape.py`, `results/analysis/grape_gradcam.png`). Grape has precision 1.00 but recall 0.16 (6 of 38 photos found), so I tested three explanations on all 38 grape photos, without changing the model or the test set:
+
+| grape photos | n | correct as fed | upright (EXIF) | cropped to the berries |
+|---|---|---|---|---|
+| a bunch or ≥ 8 berries together | 4 | 4 | 4 | 4 |
+| 1–3 loose berries, nothing else | 9 | 2 (p ≈ 0.4–0.5) | 0 | 0 |
+| with other fruit in the photo | 21 | 0 | 0 | 0 |
+
+- **Not the size of the berry in the photo:** zooming in until one berry fills the frame does not help (`IMG_6526`: "pear", `IMG_6529`: "apple").
+- **Not simply the number of berries:** one berry pasted 2×2 … 4×4 times gets *less* "grape" (0.34 → 0.07), so the model does not count berries.
+- **What the model learned as "grape" is a bunch.** In a sample of 30 Open Images photos labelled "grape", about 19 are bunches on the vine with leaves and about 9 are other berries (blueberries, elderberries, gooseberries) or label noise. None shows one dark berry on a table. Grad-CAM agrees: on the correct photos the evidence for "grape" lies on the tight cluster of berries and stems; on a loose berry the berry itself pushes "pear" or "apple" (a dark, glossy, oval fruit), and the little "grape" evidence comes from speckled or grained background texture.
+- **So the answer is wrong, not the label:** the model has never seen a loose grape and answers with the fruit a single dark oval resembles. Fix: add photos of loose berries to training (the target domain) and remove the label noise (blueberries) from the "grape" class.
+
 **A pipeline bug found while tracing one photo.** iPhone photos are stored sideways with an EXIF "rotate" tag, and `ImageFolder` ignores it, so 177/205 test photos and 46/50 dev photos reached the model rotated by 90°. I measured the effect on dev only: dev recall 0.652 as fed vs 0.651 upright (3 seeds), so no mean effect. The test numbers are kept as reported, because the test set was used once.
 
 ### Proposed fixes (not done because of time)
@@ -222,14 +235,17 @@ so nothing forced the model to look at shape.
 | domain gap (val F1 0.66 vs test 0.43) | add ~20 own phone photos per class to training | the data source was the biggest lever so far (Fruits-360 → Open Images: test F1 0.13 → 0.42) | new photos only; `data/test` stays untouched; compare on a new held-out set |
 | several fruits in one photo | multi-label output (sigmoid + BCE) or a detector trained on Open Images boxes | 11 of 20 confident errors are "a fruit that is really in the photo"; F1 0.54 on single-fruit vs 0.24 on multi-fruit photos | a multi-label test set where each photo lists every fruit in it |
 | colour shortcut (red pear → apple) | stronger hue jitter (e.g. `hue=0.3`) or random grayscale | if colour stops being reliable during training, the model has to use shape | dev photos of red pears and green apples; watch lemon vs mandarin, where colour does help |
-| tiny or cut fruit | higher input resolution, or split the photo into tiles and vote | at 224×224 one grape is a few pixels; strong crop aug (scale 0.25) already helped dev recall | recall on the tiny/partial photos |
+| loose grapes (1–3 berries) | add photos of loose berries to training; remove blueberries/elderberries from the Open Images "grape" class | the model learned "grape" = bunch (see above); zooming in did not help, so more resolution alone will not fix it | recall on loose-berry photos |
+| tiny or cut fruit | higher input resolution, or split the photo into tiles and vote | at 224×224 a small fruit is a few pixels; strong crop aug (scale 0.25) already helped dev recall | recall on the tiny/partial photos |
 | clementine vs mandarin | more data for both (~70 training photos each) or merge into one class | they are near-identical even for people | per-class F1 |
-| photos stored sideways | `ImageOps.exif_transpose` before resizing (`src/demo.py --upright`) | the model sees the photo the way people do | already measured on dev: no mean effect, so not urgent |
+| photos stored sideways | `ImageOps.exif_transpose` before resizing (done in the website and `src/demo.py --upright`) | the model sees the photo the way people do | already measured on dev: no mean effect, so not urgent |
+| non-fruit photos get a fruit label | done: an "is it a fruit?" gate in the website (see below); next, an 8th class "not a fruit" | a 7-class model must always pick a fruit | gate calibration on dev + Open Images |
 
-### How it should be used in a real app
+### How it should be used in a real app (built in the website below)
 - Show the top-3 instead of one answer: top-3 accuracy is 0.82, top-1 is 0.45.
 - Say "not sure" below a confidence threshold. On the test set, confidence ≥ 0.8 gives 73% accuracy on 36% of the photos. A real threshold would be chosen on a separate set, not on the test set.
 - Rotate photos by their EXIF tag before the model.
+- Check first that the photo shows a fruit at all.
 
 ## How to reproduce
 
@@ -250,8 +266,12 @@ python src/predict.py --run v2_small_cnn_aug1_seed0
 
 python src/metrics.py          # accuracy and macro-F1 from all prediction CSVs     (make metrics)
 python src/analyze.py          # confusion matrix, curves, threshold, error list    (make analysis)
-python src/subset_metrics.py   # single-fruit vs multi-fruit photos
+python src/subset_metrics.py   # single-fruit vs multi-fruit photos                 (make analysis)
+python src/explain_grape.py    # why loose grapes fail: probe + Grad-CAM            (make explain)
+python src/calibrate_gate.py   # threshold of the website's "is it a fruit?" gate   (make calibrate)
 ```
+
+All `make` targets: `install`, `data`, `train`, `predict`, `metrics`, `analysis`, `demo`, `all`, `explain`, `calibrate`, `test`, `app`, `docker-build`, `docker-run`, `report`, `slides`. Targets that run a model (`predict`, `demo`, `explain`, `calibrate`, `test`, `app`) need the weights in `checkpoints/` (see Weights).
 
 - The exact arguments of every experiment run are in `results/experiments.csv`. The notebooks that ran them are in `notebooks/`.
 - Same seed gives the same numbers: all E01–E06 reruns matched the first runs to 4 decimals.
@@ -274,16 +294,123 @@ answer: not sure (top confidence 0.560 < threshold 0.8)
 The steps are the same as for the test set: open the photo → RGB → resize to 224×224 → normalise with ImageNet mean/std → ResNet18 → softmax over 7 classes → top-3. The numbers match the row of this photo in `results/predictions/conf_sgd_strong_seed2.csv`. Here the true class (apple) is second. The photo shows an apple *and* a lemon, and the threshold turns the answer into "not sure".
 iPhone HEIC photos must be converted first: `sips -s format jpeg photo.heic --out photo.jpg`.
 
+## Website and deployment
+
+A website serves the final model and shows every result of the project: a FastAPI backend (`app/`) with a REST API and a one-page frontend (`app/static/index.html`, no framework).
+
+| tab | what you can do |
+|---|---|
+| **Try it** | upload a photo or click one of my test photos → top-3 fruits, "not sure" below a threshold you set, EXIF rotation on/off |
+| **Results** | all models on the test set, per-class precision/recall/F1, a clickable confusion matrix, one fruit vs several fruits, the threshold table, training curves |
+| **Test set** | all 205 test photos with the saved prediction of any run; filter by class, prediction, correct/wrong, one/several fruits; open a photo for all 7 probabilities and **run the model on it live** (it must match the saved prediction) |
+| **Errors** | the 20 most confident mistakes with their labelled causes |
+| **Experiments** | all 24 protocol runs (val F1, dev recall, score) and `EXPERIMENTS.md` with the predictions |
+| **History** | every prediction made on the site, stored in SQLite; the photo is kept only if the user ticks "save my photo", re-encoded without EXIF (no location); entries can be deleted |
+
+| Try it | Test set: one photo | Results |
+|---|---|---|
+| <img src="docs/site_try.png" width="300"> | <img src="docs/site_photo.png" width="300"> | <img src="docs/site_results.png" width="300"> |
+
+```bash
+# with the weights in checkpoints/ (see Weights)
+make app                     # http://localhost:8000, API docs at http://localhost:8000/docs
+make test                    # 10 API tests
+
+# or in Docker (no Python setup needed)
+make docker-build            # docker build -t fruit-app .
+make docker-run              # docker run --rm -p 8000:8000 -v fruit-storage:/srv/storage fruit-app
+```
+
+**API**
+
+| endpoint | what it returns |
+|---|---|
+| `POST /predict?threshold=0.8&upright=true&gate=true&save=false` | for an uploaded image: `status` (ok / not_sure / not_a_fruit), `answer`, `top_k`, `gate` (fruit score, ImageNet top-3), `latency_ms`, history `id` |
+| `GET /health` | status, model, classes |
+| `GET /api/summary`, `/api/run/{run}` | test scores per model group; per-run rows, per-class scores, confusion matrix, single/multi subsets |
+| `GET /api/experiments`, `/api/experiments.md`, `/api/errors`, `/api/threshold` | the experiment log, protocol, labelled errors, threshold table |
+| `GET /img/{test,dev}/{class}/{file}?size=256` | a test or dev photo (thumbnail, or the original with `size=0`); names are checked, so no other file can be read |
+| `GET /api/history`, `DELETE /api/history/{id}`, `GET /history/{id}.jpg` | the prediction history |
+
+```bash
+curl -F file=@data/test/apple/IMG_6429.jpg "localhost:8000/predict?threshold=0&upright=false"
+# {"answer":"lemon","top_k":[{"label":"lemon","prob":0.5599},{"label":"apple","prob":0.293},{"label":"pear","prob":0.084}],...}
+```
+- **Same numbers as the report.** The website recomputes every score from `results/predictions/*.csv` (`app/results.py`), and the tests check them against the numbers in this README.
+- **Same pipeline as the test set.** With `upright=false` the API uses exactly the test-set preprocessing, so it returns the saved test predictions; a test checks this. The Docker container (Linux, CPU) returns the same 0.5599 as the Kaggle GPU run.
+- **EXIF rotation matters for single photos.** The red pear `pear/IMG_6518` was "apple" 0.89 as fed in the test run (sideways), but "pear" 0.78 when rotated upright. On average it did not matter (dev: 0.652 vs 0.651).
+
+### "Is it a fruit at all?" gate
+
+The 7-fruit model must always pick one of its 7 classes: softmax splits 100% between them, and it has never seen a non-fruit. A photo of a card got "apple 45.6%", and the training-curves figure got "grape 54.7%". The confidence threshold (0.8) catches many of these as "not sure", but not all. So the website first asks a second model whether the photo shows a fruit at all. This is the *gate + specialist* pattern.
+
+- **Gate:** the original ImageNet ResNet18, before my fine-tuning. It knows 1000 classes, including "web site", "envelope" and "laptop". Fruit score = its total probability over the produce classes (vegetables, fruits, acorn, hip, buckeye). The sum is needed because ImageNet has no pear and no grape class.
+- **Threshold 0.003, chosen without the test set** (`src/calibrate_gate.py`, `results/analysis/gate_calibration.csv`). Positives: my 50 dev photos and 64 Open Images fruit photos. Negatives: 84 Open Images photos of laptops, phones, mugs, books, tables and people with no food label.
+
+| threshold | fruit wrongly rejected: dev (own) | fruit wrongly rejected: Open Images | non-fruit caught |
+|---|---|---|---|
+| 0.001 | 10% | 0% | 74% |
+| **0.003** | **14%** | **3%** | **85%** |
+| 0.01 | 18% | 8% | 94% |
+
+- **The gate separates fruit from non-fruit much better than my model's own confidence:** AUC 0.968 for the ImageNet fruit score vs 0.790 for the max softmax of the 7-fruit model.
+- **Rejecting is a valid answer, not an error.** The API returns HTTP 200 with `"status": "not_a_fruit"` and still includes the top-3, so a wrong gate decision is visible. Errors (400, 413) are only for bad requests.
+- **Limits.**
+  - The rejected dev photos are kitchen scenes where the fruit is small next to kettles and coffee makers.
+  - A single loose grape on a white counter is also rejected ("washbasin"), because ImageNet has no grape class.
+  - The gate can be switched off per request (`gate=false`) or tuned with `GATE_THRESHOLD`.
+  - A real fix is an 8th class "not a fruit" trained on such photos (about 3–4 h with retraining; not done because it would need a new evaluation set).
+
+### Architecture
+
+```mermaid
+flowchart LR
+    subgraph Training["Training (offline, Kaggle GPU)"]
+        OI[Open Images<br/>train / val] --> TR[src/train.py<br/>ResNet18 fine-tune] --> CK[(checkpoint .pt<br/>best val F1)]
+        DEV[data/dev<br/>own photos] -.selection.-> TR
+    end
+    subgraph Serving["Serving (Docker container, CPU)"]
+        API[FastAPI<br/>app/main.py] --> P[Predictor<br/>src/predictor.py]
+        P --> S1[EXIF rotate] --> S2[resize 224×224<br/>ImageNet normalise] --> G{gate: ImageNet ResNet18<br/>fruit score ≥ 0.003?}
+        G -- no --> NF[not a fruit]
+        G -- yes --> S3[fine-tuned ResNet18] --> S4[softmax → top-3<br/>+ threshold]
+        API --> RES[app/results.py<br/>scores from saved CSVs]
+        API --> DB[(SQLite history<br/>+ photos with consent)]
+    end
+    CK -- copied into image --> P
+    U[Browser<br/>app/static/index.html] -- POST /predict photo --> API
+    API -- JSON --> U
+    DB -. low-confidence photos:<br/>label and retrain .-> TR
+```
+
+- **Model loaded once.** `Predictor` loads the weights when the server starts (FastAPI `lifespan`), not per request. A prediction takes about 15–40 ms on a laptop CPU.
+- **Same preprocessing as in training.** The app imports `get_transforms` and `build_model` from `src/`, so the serving code cannot drift from the training code.
+- **Image:** `python:3.12-slim` + CPU-only torch, code, one checkpoint, the saved results and the test photos (1.6 GB). It runs as a non-root user and has a health check on `/health`. Dependency layers are cached, so a code change rebuilds in seconds. The history lives in the volume `/srv/storage`, so it survives restarts and new image versions.
+- **Configuration by environment variables:** `MODEL_RUN`, `CHECKPOINT`, `THRESHOLD`, `GATE_THRESHOLD`, `STORAGE_DIR`. The gate's ImageNet weights are downloaded at build time, so the container needs no internet.
+- **Updating the model:**
+  1. the History tab already logs every prediction and keeps photos only with consent;
+  2. label them and add them to training (they are the target domain);
+  3. retrain;
+  4. deploy the new image only if it beats the old model on a fixed held-out set of real photos that is never trained on.
+- **Input checks:** files over 10 MB get 413, non-images get 400 (HEIC must be converted to JPEG).
+
 ## Repository structure
 
 ```
 data/test/                 my 205 test photos (frozen before training)
 data/dev/                  50 dev photos for choosing settings
 data/test_multi_fruit.csv  single vs multi-fruit labels (analysis only)
-src/                       download, data, models, train, predict, metrics, analyze, subset_metrics, demo
+src/                       download, data, models, train, predict, metrics, analyze, subset_metrics, demo,
+                           predictor (model + gate), explain_grape, calibrate_gate
+app/                       website: FastAPI backend (main.py, results.py, storage.py) and frontend (static/index.html)
+tests/                     API tests
 results/                   predictions, training histories, experiment logs, analysis figures
 EXPERIMENTS.md             pre-registered experiment protocol: predictions, results, decisions
 notebooks/                 the Colab and Kaggle notebooks that ran the training
+report/                    2-page report (Typst source + PDF; make report)
+slides/                    5 slides (Typst source + PDF + .pptx), charts (make_charts.py), speaker notes
+docs/                      website screenshots
+Dockerfile, .dockerignore, requirements-app.txt   container for the web app
 Makefile, requirements.txt
 ```
 

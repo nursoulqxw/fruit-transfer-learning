@@ -3,7 +3,7 @@ PY ?= python
 SEEDS = 0 1 2
 IMG ?= data/test/apple/IMG_6429.jpg
 
-.PHONY: install data train predict metrics analysis demo all report report-watch
+.PHONY: install data train predict metrics analysis demo all report report-watch app test docker-build docker-run slides explain calibrate
 
 install:
 	$(PY) -m pip install -r requirements.txt
@@ -37,3 +37,25 @@ report:               ## build report/report.pdf
 
 report-watch:         ## rebuild the PDF on every save (Ctrl+C to stop)
 	typst watch report/report.typ
+
+app:                  ## web app on http://localhost:8000 (API docs: /docs)
+	uvicorn app.main:app --reload --port 8000
+
+test:                 ## API tests (need checkpoints/conf_sgd_strong_seed2.pt)
+	$(PY) -m pytest -q tests
+
+docker-build:         ## image with the app and the final weights
+	docker build -t fruit-app .
+
+docker-run:           ## run the image on http://localhost:8000 (history kept in the fruit-storage volume)
+	docker run --rm -p 8000:8000 -v fruit-storage:/srv/storage fruit-app
+
+slides:               ## charts from the saved predictions, then slides/slides.pdf
+	$(PY) slides/make_charts.py
+	typst compile slides/slides.typ
+
+explain:              ## why black grapes are misclassified: probe + Grad-CAM (needs the weights)
+	$(PY) src/explain_grape.py
+
+calibrate:            ## choose the website's "is it a fruit?" gate threshold on dev + Open Images (not the test set)
+	$(PY) src/calibrate_gate.py

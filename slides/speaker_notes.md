@@ -1,0 +1,11 @@
+# Speaker notes (about 2 minutes, ~25 seconds per slide)
+
+**1. Question and requirements.** My question: does a CNN pretrained on ImageNet beat a small CNN trained from scratch on fruit photos I took myself? Seven fruits, and the test set is 205 of my own iPhone photos, committed to git before any training and evaluated once. Answer: yes. The fine-tuned ResNet18 gets 0.425 macro-F1, the SmallCNN 0.111, about nine times the seed spread. On the right are the project requirements and how each is met.
+
+**2. Methodology pipeline.** Seven steps. I froze the test set first, then built the training data from Open Images, resized and normalised the photos the ImageNet way, and compared three models: SmallCNN from scratch, frozen ResNet18 and fine-tuned ResNet18. Settings were chosen on validation plus 50 new dev photos, with a prediction committed before each experiment. The test set was used once, at step 6. Step 7 is the deployed website.
+
+**3. Methodology detail.** No leakage: the test set holds only my photos, and dev was shot after the test set was frozen. My first version trained on Fruits-360 and failed on real photos, so I changed the training data, not the test set. Only the starting weights differ between the models. In the experiments, the 3-seed check rejected my own prediction, and an early "SGD beats Adam" turned out to be seed luck.
+
+**4. Results.** Pretrained wins clearly; even the frozen ResNet18 with 3,591 trained parameters beats the SmallCNN. Validation is 0.66 but test is 0.43, a domain gap. Changing the data source moved the score from 0.13 to 0.42; all my tuning moved it only within seed noise.
+
+**5. Failures and deployment.** The main failure is photos with several fruits: 0.54 with one fruit, 0.24 with several. Of the 20 most confident errors, 11 name a fruit that really is in the photo. The model also takes shortcuts: a red pear becomes "apple", and loose grapes fail because Open Images grapes are bunches; I tested and rejected the size and count explanations. The website checks first that the photo is a fruit at all, then returns the top-3 or "not sure", and runs in Docker. Next steps: my own photos in training, multi-label output, and hue jitter.

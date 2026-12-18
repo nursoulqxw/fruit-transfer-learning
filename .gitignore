@@ -14,3 +14,7 @@ __pycache__/
 *.pt
 
 fruits-360-100x100/
+# website prediction history (SQLite + photos saved with consent)
+storage/
+.pytest_cache/
+data/gate_calibration/

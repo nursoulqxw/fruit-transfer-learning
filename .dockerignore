@@ -1,0 +1,18 @@
+# send only what the image needs to the Docker build
+.venv
+.git
+data/dev
+data/train_val*
+data/oi_cache
+notebooks
+report
+slides
+docs
+tests
+storage
+**/__pycache__
+.DS_Store
+.pytest_cache
+checkpoints/*
+!checkpoints/conf_sgd_strong_seed2.pt
+data/gate_calibration

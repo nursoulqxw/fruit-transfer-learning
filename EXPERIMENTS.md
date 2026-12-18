@@ -169,3 +169,16 @@ Decision: nothing is ≥ 0.02 better; SGD 1e-3 + full augmentation stays the bas
 - Labelled after E09, for analysis only: multi = 1 if another fruit or vegetable is visible (88 of 205). File: data/test_multi_fruit.csv.
 - Final model (3 seeds): single 0.578 acc / 0.540 macro-F1, multi 0.303 / 0.241. SmallCNN: 0.197 / 0.086 vs 0.182 / 0.115 (near chance on both).
 - Confirms the error analysis: multiple fruits in one photo are the main failure. Caveat: the class mix differs between subsets (21 of 38 grape photos are multi).
+
+## E12c: why black grapes are called apple / banana / pear (diagnosis, no decision)
+- Script: `src/explain_grape.py` (final model seed 2, 38 grape test photos; the model and the test set are unchanged).
+- Bunch or >= 8 berries: 4/4 correct (as fed, upright and cropped). 1-3 loose berries: 2/9 as fed (p(grape) 0.43 and 0.51, both flip to "apple" when upright), 0/9 upright or cropped. Grape with other fruit: 0/21.
+- Hypothesis "the berry is too small after resizing to 224": rejected, cropping until one berry fills the frame does not help.
+- Hypothesis "more berries = grape": rejected, one berry tiled 2x2..4x4 lowers p(grape) (0.34 -> 0.07).
+- Supported: the model's "grape" is a bunch. Open Images sample (30 "grape" photos): ~19 bunches on the vine, ~9 other berries or label noise (blueberries, elderberries), 0 loose berries on a table. Grad-CAM: on correct photos the evidence sits on the tight cluster and stems; on a loose berry the berry pushes "pear"/"apple" and the weak "grape" evidence comes from background texture.
+
+## Website gate: "is it a fruit at all?" (no test set used)
+- Problem: a photo of a card got "apple 45.6%"; the closed-set model must always pick one of 7 fruits.
+- Gate: original ImageNet ResNet18, fruit score = total probability of produce classes 936-957 and 987-990. Calibrated with `src/calibrate_gate.py` on dev (50) + Open Images fruit (64) + Open Images non-fruit (84).
+- AUC fruit vs non-fruit: gate 0.968, max softmax of my model 0.790.
+- Threshold 0.003: rejects 14% of dev photos (small fruit in kitchen scenes) and 3% of Open Images fruit; catches 85% of non-fruit.

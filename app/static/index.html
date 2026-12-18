@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fruit classifier · project website</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍐</text></svg>">
+<style>
+  :root {
+    --bg: #f6f5f1; --card: #ffffff; --ink: #1d1d1b; --muted: #6b6a65; --line: #e3e1da;
+    --accent: #2f6f4e; --accent-soft: #e3efe8; --warn: #9a5b00; --warn-soft: #fbf0dc;
+    --bad: #b3261e; --bad-soft: #fbe4e2; --cell: 47, 111, 78;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161615; --card: #20201e; --ink: #ecebe6; --muted: #a09f99; --line: #34332f;
+            --accent: #7cc49d; --accent-soft: #23362b; --warn: #e3b25c; --warn-soft: #3a2f1c;
+            --bad: #f08b82; --bad-soft: #3d2321; --cell: 124, 196, 157; }
+  }
+  * { box-sizing: border-box; }
+  a { color: var(--accent); }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+  .top { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; padding: 12px 0; }
+  .brand { font-weight: 700; font-size: 1.05rem; }
+  nav { display: flex; gap: 4px; flex-wrap: wrap; }
+  nav a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-weight: 500; }
+  nav a:hover { color: var(--ink); background: var(--bg); }
+  nav a.active { color: var(--accent); background: var(--accent-soft); }
+  main { padding: 28px 0 56px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 10px; }
+  .sub { color: var(--muted); margin: 0 0 20px; max-width: 760px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+  .stat .num { font-size: 1.9rem; font-weight: 700; line-height: 1.1; color: var(--accent); }
+  .stat .num.warn { color: var(--warn); }
+  .stat .lbl { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.final td { font-weight: 700; }
+  .scroll { overflow-x: auto; }
+  .hint { color: var(--muted); font-size: 0.85rem; }
+  .pill { display: inline-block; font-size: 0.75rem; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .pill.warn { background: var(--warn-soft); color: var(--warn); }
+  .pill.bad { background: var(--bad-soft); color: var(--bad); }
+  .inline-bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; min-width: 80px; }
+  .inline-bar div { height: 100%; background: var(--accent); }
+  button, select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  button { cursor: pointer; }
+  button.primary { background: var(--accent); color: var(--card); border-color: var(--accent); font-weight: 600; }
+  button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin-bottom: 14px; }
+  .filters label { display: flex; flex-direction: column; font-size: 0.8rem; color: var(--muted); gap: 2px; }
+  /* try it */
+  #drop { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+          min-height: 260px; border: 2px dashed var(--line); border-radius: 10px; cursor: pointer; padding: 12px; }
+  #drop.over { border-color: var(--accent); background: var(--accent-soft); }
+  #drop img { max-width: 100%; max-height: 300px; border-radius: 8px; }
+  .examples { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .examples button { padding: 0; border-radius: 8px; overflow: hidden; width: 64px; height: 64px; }
+  .examples img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .answer { font-size: 2rem; font-weight: 700; margin: 4px 0; text-transform: capitalize; }
+  .answer.unsure { color: var(--warn); }
+  .bar { margin-top: 10px; }
+  .bar .lab { display: flex; justify-content: space-between; text-transform: capitalize; font-size: 0.9rem; }
+  .track { height: 9px; border-radius: 5px; background: var(--line); overflow: hidden; margin-top: 3px; }
+  .fill { height: 100%; background: var(--accent); }
+  /* confusion matrix */
+  .cm td, .cm th { text-align: center; padding: 6px; border: 1px solid var(--line); }
+  .cm td { cursor: pointer; font-variant-numeric: tabular-nums; min-width: 44px; }
+  .cm td:hover { outline: 2px solid var(--accent); }
+  .cm th.rowh { text-align: right; }
+  img.fig { width: 100%; border-radius: 8px; background: #fff; }
+  /* test set grid */
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .tile { background: var(--card); border: 2px solid var(--line); border-radius: 10px; overflow: hidden; cursor: pointer; padding: 0; text-align: left; }
+  .tile.ok { border-color: var(--accent); }
+  .tile.bad { border-color: var(--bad); }
+  .tile img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+  .tile .cap { padding: 6px 8px; font-size: 0.8rem; line-height: 1.35; }
+  .tile .cap b { text-transform: capitalize; }
+  .tile .pill { white-space: normal; }
+  /* modal */
+  dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); max-width: 860px; width: 94vw; padding: 20px; }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+  dialog img { width: 100%; border-radius: 8px; }
+  .close { float: right; }
+  /* markdown */
+  .md h1 { font-size: 1.3rem; } .md h2 { font-size: 1.1rem; } .md h3 { font-size: 1rem; }
+  .md table { margin: 8px 0 14px; } .md code { background: var(--bg); padding: 1px 4px; border-radius: 4px; font-size: 0.85em; }
+  .error { color: var(--bad); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap top">
+    <div class="brand">🍐 Fruit classifier</div>
+    <nav aria-label="Sections">
+      <a href="#try">Try it</a>
+      <a href="#results">Results</a>
+      <a href="#testset">Test set</a>
+      <a href="#errors">Errors</a>
+      <a href="#experiments">Experiments</a>
+      <a href="#history">History</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ============ TRY ============ -->
+<section id="page-try" hidden>
+  <h1>Try the model</h1>
+  <p class="sub">Final model: ResNet18 pretrained on ImageNet, fine-tuned on Open Images photos of 7 fruits (apple, banana, clementine, grape, lemon, mandarin, pear). Upload a photo or click a test photo below.</p>
+  <div class="grid2">
+    <div class="card">
+      <div id="drop" tabindex="0" role="button" aria-label="Choose a photo">
+        <p><strong>Drop a photo here</strong><br>or click to choose one (JPEG or PNG)</p>
+      </div>
+      <input id="file" type="file" accept="image/jpeg,image/png" hidden>
+      <p class="hint" style="margin:12px 0 0">Or one of my test photos (never used for training):</p>
+      <div class="examples" id="examples"></div>
+
+      <label for="thr" style="display:block;font-weight:600;margin-top:16px">Confidence threshold: <span id="thrVal">0.80</span></label>
+      <div class="row"><input id="thr" type="range" min="0" max="0.99" step="0.01" value="0.8"></div>
+      <p class="hint" style="margin:2px 0 0">Below it the answer is "not sure". On my test photos, 0.8 gave 73% accuracy on 36% of photos.</p>
+      <label class="row" style="margin-top:10px"><input id="upright" type="checkbox" checked> Rotate by EXIF tag (phone photos)</label>
+      <label class="row" style="margin-top:6px"><input id="gate" type="checkbox" checked> First check that it is a fruit at all (ImageNet gate, threshold <span id="gateThr">0.003</span>)</label>
+      <label class="row" style="margin-top:6px"><input id="save" type="checkbox"> Save my photo in the history (to improve the model)</label>
+    </div>
+    <div class="card" aria-live="polite">
+      <div id="result"><p class="hint">The top-3 fruits will appear here.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ RESULTS ============ -->
+<section id="page-results" hidden>
+  <h1>Results</h1>
+  <p class="sub">Test set: 205 of my own iPhone photos, committed to git before any training and evaluated once. All numbers are recomputed here from the saved prediction files in <code>results/predictions/</code>.</p>
+  <div class="stats" id="stats"></div>
+
+  <h2>All models (test set)</h2>
+  <div class="card scroll"><table id="summaryTable"></table>
+    <p class="hint">macro-F1 = the average of the 7 per-class F1 scores, so every fruit counts the same. ± is the standard deviation over seeds; a difference smaller than it is noise.</p></div>
+
+  <div class="filters" style="margin-top:24px">
+    <label>Model run for the details below <select id="runSel"></select></label>
+  </div>
+  <div class="grid2">
+    <div class="card">
+      <h2 style="margin-top:0">Confusion matrix <span class="hint">(click a cell to see its photos)</span></h2>
+      <div class="scroll"><table class="cm" id="cm"></table></div>
+      <p class="hint">Rows = true class, columns = predicted. The diagonal is correct.</p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Per class</h2>
+      <div class="scroll"><table id="perClass"></table></div>
+      <p class="hint">Precision: of the photos called X, the share that really are X. Recall: of the real X photos, the share that were found.</p>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:18px">
+    <div class="card">
+      <h2 style="margin-top:0">One fruit vs several fruits in the photo</h2>
+      <table id="subset"></table>
+      <p class="hint">Photos with another fruit in them were marked by hand after the test run. The task allows one label per photo, so these are the main failure.</p>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Confidence threshold</h2>
+      <table id="thrTable"></table>
+      <p class="hint">Answer only when the confidence is at least the threshold. Descriptive: the threshold was not tuned on the test set.</p>
+    </div>
+  </div>
+
+  <h2>Training curves (final model vs SmallCNN)</h2>
+  <div class="card"><img class="fig" src="/figures/curves.png" alt="Training and validation loss and validation macro-F1 per epoch for the final model and the SmallCNN" loading="lazy"></div>
+</section>
+
+<!-- ============ TEST SET ============ -->
+<section id="page-testset" hidden>
+  <h1>Test set browser</h1>
+  <p class="sub">All 205 test photos with the saved prediction of the chosen model. Green border = correct, red = wrong. Click a photo for all 7 probabilities, or run the model on it live.</p>
+  <div class="filters">
+    <label>Model run <select id="tsRun"></select></label>
+    <label>True class <select id="tsTrue"></select></label>
+    <label>Predicted <select id="tsPred"></select></label>
+    <label>Result <select id="tsOk"><option value="">all</option><option value="1">correct</option><option value="0">wrong</option></select></label>
+    <label>Fruits in photo <select id="tsMulti"><option value="">all</option><option value="0">one fruit</option><option value="1">several</option></select></label>
+    <label>Sort <select id="tsSort"><option value="path">file</option><option value="conf">confidence ↓</option></select></label>
+    <button id="tsReset">Reset</button>
+  </div>
+  <p class="hint" id="tsCount"></p>
+  <div class="gallery" id="gallery"></div>
+</section>
+
+<!-- ============ ERRORS ============ -->
+<section id="page-errors" hidden>
+  <h1>Error analysis</h1>
+  <p class="sub">The final model (seed 2) is wrong on 112 of 205 photos. I looked at the 20 most confident mistakes and labelled the cause of each.</p>
+  <div class="stats" id="causeStats"></div>
+  <h2>The 20 labelled mistakes</h2>
+  <div class="gallery" id="errGallery"></div>
+</section>
+
+<!-- ============ EXPERIMENTS ============ -->
+<section id="page-experiments" hidden>
+  <h1>Experiments</h1>
+  <p class="sub">Every setting was chosen in a pre-registered protocol: a prediction and a decision rule were committed to git before each experiment. Score = (validation macro-F1 + dev recall) / 2. The final configuration (bold) won on the mean score over 3 seeds, not on a single run. The test set is not used here.</p>
+  <div class="filters"><label>Experiment <select id="expSel"><option value="">all</option></select></label></div>
+  <div class="card scroll"><table id="expTable"></table></div>
+  <h2>Protocol, predictions and results (EXPERIMENTS.md)</h2>
+  <div class="card md" id="expMd"></div>
+</section>
+
+<!-- ============ HISTORY ============ -->
+<section id="page-history" hidden>
+  <h1>Prediction history</h1>
+  <p class="sub">Every prediction made on this website is stored in SQLite. Photos are stored only when "save my photo" was ticked, re-encoded without EXIF (no location). Low-confidence photos are the ones to label and add to training in the next model version.</p>
+  <div class="stats" id="histStats"></div>
+  <h2>Latest predictions</h2>
+  <div class="card scroll"><table id="histTable"></table></div>
+</section>
+</main>
+
+<dialog id="modal" aria-label="Photo details"><button class="close" id="modalClose">Close</button><div id="modalBody"></div></dialog>
+
+<script>
+const CLASSES = ["apple", "banana", "clementine", "grape", "lemon", "mandarin", "pear"];
+const EXAMPLES = ["banana/IMG_6310", "lemon/IMG_6333", "mandarin/IMG_6354", "clementine/IMG_6519", "grape/IMG_6522",
+                  "apple/IMG_6432", "pear/IMG_6518", "apple/IMG_6429"];
+const $ = id => document.getElementById(id);
+const pct = x => (x * 100).toFixed(1) + "%";
+const f3 = x => x == null ? "–" : Number(x).toFixed(3);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const imgUrl = (path, size = 256) => "/img/" + path.replace(/^data\//, "") + "?size=" + size;
+const cache = {};
+async function api(url) {
+  if (!cache[url]) cache[url] = fetch(url).then(r => { if (!r.ok) throw new Error(r.statusText); return r.json(); });
+  return cache[url];
+}
+
+/* ---------------- routing ---------------- */
+const pages = ["try", "results", "testset", "errors", "experiments", "history"];
+const loaded = {};
+function route() {
+  const [page, query] = (location.hash.slice(1) || "try").split("?");
+  const name = pages.includes(page) ? page : "try";
+  pages.forEach(p => $("page-" + p).hidden = p !== name);
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + name));
+  const init = {results: initResults, testset: initTestset, errors: initErrors, experiments: initExperiments, history: loadHistory}[name];
+  if (name === "testset") initTestset(new URLSearchParams(query || ""));
+  else if (init && (!loaded[name] || name === "history")) { loaded[name] = true; init(); }
+}
+window.addEventListener("hashchange", route);
+
+/* ---------------- try it ---------------- */
+const drop = $("drop"), fileInput = $("file");
+let current = null, currentSource = "upload";
+drop.addEventListener("click", () => fileInput.click());
+drop.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fileInput.click(); } });
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); if (e.dataTransfer.files[0]) use(e.dataTransfer.files[0], "upload"); });
+fileInput.addEventListener("change", () => { if (fileInput.files[0]) use(fileInput.files[0], "upload"); });
+$("thr").addEventListener("input", () => { $("thrVal").textContent = Number($("thr").value).toFixed(2); });
+$("thr").addEventListener("change", () => current && send(false));
+$("upright").addEventListener("change", () => current && send(false));
+$("gate").addEventListener("change", () => current && send(false));
+fetch("/health").then(r => r.json()).then(h => { $("gateThr").textContent = h.gate_threshold; });
+
+$("examples").innerHTML = EXAMPLES.map(p =>
+  `<button data-p="${p}" aria-label="Test photo ${p}"><img src="/img/test/${p}.jpg?size=128" alt=""></button>`).join("");
+$("examples").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const blob = await (await fetch(`/img/test/${b.dataset.p}.jpg?size=0`)).blob();
+  use(new File([blob], b.dataset.p.split("/")[1] + ".jpg", {type: "image/jpeg"}), "example");
+});
+
+function use(file, source) {
+  current = file; currentSource = source;
+  const img = document.createElement("img");
+  img.src = URL.createObjectURL(file); img.alt = "Photo to classify";
+  drop.replaceChildren(img);
+  send(true);
+}
+
+async function send(log) {
+  $("result").innerHTML = '<p class="hint">Classifying…</p>';
+  const body = new FormData(); body.append("file", current);
+  const save = $("save").checked && currentSource === "upload";
+  const url = `/predict?threshold=${$("thr").value}&upright=${$("upright").checked}&gate=${$("gate").checked}&save=${save}&source=${currentSource}`;
+  try {
+    const res = await fetch(url, {method: "POST", body});
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.detail || res.statusText);
+    const unsure = !d.confident, nofruit = d.status === "not_a_fruit";
+    const pill = nofruit ? "not a fruit" : unsure ? "below threshold" : "confident";
+    $("result").innerHTML = `
+      <span class="pill ${unsure ? "warn" : ""}">${pill}</span>
+      <p class="answer ${unsure ? "unsure" : ""}" style="${nofruit ? "text-transform:none;font-size:1.5rem" : ""}">${nofruit ? "This doesn't look like a fruit" : esc(d.answer)}</p>
+      ${nofruit ? `<p class="hint">The ImageNet check sees: ${d.gate.imagenet_top3.map(t => esc(t.label)).join(", ")}
+          (fruit score ${d.gate.fruit_score.toFixed(3)} &lt; ${$("gateThr").textContent}). The 7-fruit model below can only choose between fruits, so its guesses mean little here.</p>` :
+        unsure ? `<p class="hint">Best guess: ${d.top_k[0].label} (${pct(d.top_k[0].prob)}), below ${d.threshold}.</p>` : ""}
+      <h2 style="margin:14px 0 0;font-size:1rem">Top-3</h2>
+      ${d.top_k.map(t => `<div class="bar"><div class="lab"><span>${t.label}</span><span>${pct(t.prob)}</span></div>
+        <div class="track"><div class="fill" style="width:${pct(t.prob)}"></div></div></div>`).join("")}
+      <p class="hint" style="margin-top:14px">Model ${esc(d.model)} · ${d.latency_ms} ms · saved as #${d.id} in the <a href="#history">history</a>${save ? " with the photo" : ""}</p>`;
+  } catch (err) {
+    $("result").innerHTML = `<p class="error">Error: ${esc(err.message)}</p>`;
+  }
+}
+
+/* ---------------- results ---------------- */
+async function initResults() {
+  const [s, runs, thr] = await Promise.all([api("/api/summary"), api("/api/runs"), api("/api/threshold")]);
+  const g = Object.fromEntries(s.groups.map(x => [x.group, x]));
+  const fin = g.conf_sgd_strong, small = g.v2_small_cnn_aug1;
+  const seeds = await Promise.all(fin.runs.map(r => api("/api/run/" + r)));
+  const mean = key => seeds.reduce((a, d) => a + d[key].macro_f1, 0) / seeds.length;
+  $("stats").innerHTML = [
+    [f3(fin.macro_f1) + " ± " + f3(fin.macro_f1_std), "fine-tuned ResNet18, test macro-F1 (3 seeds)", ""],
+    [f3(small.macro_f1) + " ± " + f3(small.macro_f1_std), "SmallCNN from scratch, same data (3 seeds)", "warn"],
+    [pct(fin.accuracy), "final model, test accuracy (3 seeds)", ""],
+    [f3(mean("single")) + " / " + f3(mean("multi")), "final model macro-F1, one fruit / several fruits in the photo (3 seeds)", ""],
+  ].map(([n, l, c]) => `<div class="card stat"><div class="num ${c}">${n}</div><div class="lbl">${l}</div></div>`).join("");
+
+  $("summaryTable").innerHTML = `<tr><th>training data</th><th>model</th><th class="num">seeds</th><th class="num">test macro-F1</th><th></th><th class="num">accuracy</th></tr>` +
+    s.groups.map(x => `<tr class="${x.group === "conf_sgd_strong" ? "final" : ""}"><td>${x.data}</td><td>${esc(x.label)}</td>
+      <td class="num">${x.seeds}</td><td class="num">${f3(x.macro_f1)}${x.macro_f1_std != null ? " ± " + f3(x.macro_f1_std) : ""}</td>
+      <td style="width:22%"><div class="inline-bar"><div style="width:${x.macro_f1 * 100}%"></div></div></td>
+      <td class="num">${f3(x.accuracy)}</td></tr>`).join("");
+
+  $("thrTable").innerHTML = `<tr><th class="num">threshold</th><th class="num">photos answered</th><th class="num">accuracy on them</th></tr>` +
+    thr.map(t => `<tr><td class="num">${t.threshold.toFixed(1)}</td><td class="num">${pct(t.coverage)}</td><td class="num">${pct(t.accuracy_on_kept)}</td></tr>`).join("");
+
+  $("runSel").innerHTML = runs.map(r => `<option ${r === s.final_run ? "selected" : ""}>${r}</option>`).join("");
+  $("runSel").onchange = () => showRun($("runSel").value);
+  showRun(s.final_run);
+}
+
+async function showRun(run) {
+  const d = await api("/api/run/" + run);
+  const cm = d.all.confusion, max = Math.max(...cm.flat());
+  $("cm").innerHTML = `<tr><th></th>${CLASSES.map(c => `<th>${c.slice(0, 5)}</th>`).join("")}</tr>` +
+    cm.map((row, i) => `<tr><th class="rowh">${CLASSES[i]}</th>${row.map((v, j) =>
+      `<td data-t="${CLASSES[i]}" data-p="${CLASSES[j]}" title="${v} ${CLASSES[i]} photos predicted as ${CLASSES[j]}"
+        style="background:rgba(var(--cell), ${v / max * 0.85});${v / max > 0.5 ? "color:var(--card);font-weight:700" : ""}">${v}</td>`).join("")}</tr>`).join("");
+  $("cm").onclick = e => { const td = e.target.closest("td[data-t]"); if (td) location.hash = `testset?run=${run}&true=${td.dataset.t}&pred=${td.dataset.p}`; };
+  $("perClass").innerHTML = `<tr><th>class</th><th class="num">precision</th><th class="num">recall</th><th class="num">F1</th><th class="num">photos</th></tr>` +
+    d.all.per_class.map(p => `<tr><td>${p.class}</td><td class="num">${f3(p.precision)}</td><td class="num">${f3(p.recall)}</td>
+      <td class="num">${f3(p.f1)}</td><td class="num">${p.support}</td></tr>`).join("") +
+    `<tr class="final"><td>macro avg</td><td></td><td></td><td class="num">${f3(d.all.macro_f1)}</td><td class="num">${d.all.n}</td></tr>`;
+  $("subset").innerHTML = `<tr><th>photos</th><th class="num">n</th><th class="num">accuracy</th><th class="num">macro-F1</th></tr>` +
+    [["one fruit", d.single], ["several fruits", d.multi], ["all", d.all]].map(([n, x]) =>
+      `<tr><td>${n}</td><td class="num">${x.n}</td><td class="num">${f3(x.accuracy)}</td><td class="num">${f3(x.macro_f1)}</td></tr>`).join("");
+}
+
+/* ---------------- test set ---------------- */
+let tsReady = false;
+async function initTestset(params) {
+  const runs = await api("/api/runs");
+  const opt = (v, l = v) => `<option value="${v}">${l}</option>`;
+  if (!tsReady) {
+    $("tsRun").innerHTML = runs.map(r => opt(r)).join("");
+    $("tsTrue").innerHTML = opt("", "all") + CLASSES.map(c => opt(c)).join("");
+    $("tsPred").innerHTML = opt("", "any") + CLASSES.map(c => opt(c)).join("");
+    ["tsRun", "tsTrue", "tsPred", "tsOk", "tsMulti", "tsSort"].forEach(id => $(id).onchange = renderTestset);
+    $("tsReset").onclick = () => { ["tsTrue", "tsPred", "tsOk", "tsMulti"].forEach(id => $(id).value = ""); renderTestset(); };
+    $("tsRun").value = "conf_sgd_strong_seed2";
+    tsReady = true;
+  }
+  if (params.has("run")) $("tsRun").value = params.get("run");
+  if (params.has("true")) $("tsTrue").value = params.get("true");
+  if (params.has("pred")) $("tsPred").value = params.get("pred");
+  if (params.has("run")) $("tsOk").value = $("tsMulti").value = "";
+  renderTestset();
+}
+
+async function renderTestset() {
+  const run = $("tsRun").value, d = await api("/api/run/" + run);
+  let rows = d.rows.filter(r =>
+    (!$("tsTrue").value || r.true === $("tsTrue").value) &&
+    (!$("tsPred").value || r.pred === $("tsPred").value) &&
+    ($("tsOk").value === "" || String(+(r.true === r.pred)) === $("tsOk").value) &&
+    ($("tsMulti").value === "" || String(r.multi) === $("tsMulti").value));
+  if ($("tsSort").value === "conf") rows = [...rows].sort((a, b) => b.confidence - a.confidence);
+  const right = rows.filter(r => r.true === r.pred).length;
+  $("tsCount").textContent = `${rows.length} photos · ${right} correct (${rows.length ? pct(right / rows.length) : "–"})`;
+  $("gallery").innerHTML = rows.map((r, i) => tile(r, i, run)).join("") || '<p class="hint">No photos match these filters.</p>';
+  $("gallery").onclick = e => { const t = e.target.closest(".tile"); if (t) openPhoto(rows[+t.dataset.i], run); };
+}
+
+function tile(r, i, run, extra = "") {
+  const ok = r.true === r.pred;
+  return `<button class="tile ${ok ? "ok" : "bad"}" data-i="${i}" aria-label="${r.true} photo predicted as ${r.pred}">
+    <img src="${imgUrl(r.path)}" alt="" loading="lazy">
+    <div class="cap"><b>${r.true}</b> → <b>${r.pred}</b> ${pct(r.confidence)}<br>
+    <span class="hint">${r.path.split("/").pop()}${r.multi ? " · several fruits" : ""}</span>${extra}</div></button>`;
+}
+
+function openPhoto(r, run) {
+  const probs = Object.entries(r.probs).sort((a, b) => b[1] - a[1]);
+  $("modalBody").innerHTML = `
+    <h2 style="margin-top:0">${esc(r.path)}</h2>
+    <div class="grid2">
+      <img src="${imgUrl(r.path, 640)}" alt="Test photo ${esc(r.path)}">
+      <div>
+        <p>True class: <b>${r.true}</b><br>Predicted: <b>${r.pred}</b>
+          <span class="pill ${r.true === r.pred ? "" : "bad"}">${r.true === r.pred ? "correct" : "wrong"}</span><br>
+          <span class="hint">${r.multi ? "Several fruits in the photo" : "One fruit in the photo"} · saved prediction of ${esc(run)}</span></p>
+        ${probs.map(([c, p]) => `<div class="bar"><div class="lab"><span>${c}${c === r.true ? " ← true class" : ""}</span><span>${pct(p)}</span></div>
+          <div class="track"><div class="fill" style="width:${pct(p)}"></div></div></div>`).join("")}
+        ${run === "conf_sgd_strong_seed2" ? `<p style="margin-top:16px"><button class="primary" id="live">Run the model on it now</button></p>
+          <p class="hint" id="liveOut">Runs the deployed model with the test-set pipeline; it should give the same numbers as the saved file.</p>` : ""}
+      </div>
+    </div>`;
+  $("modal").showModal();
+  const live = $("live");
+  if (live) live.onclick = async () => {
+    const blob = await (await fetch(imgUrl(r.path, 0))).blob();
+    const body = new FormData(); body.append("file", new File([blob], r.path.split("/").pop(), {type: "image/jpeg"}));
+    const d = await (await fetch("/predict?threshold=0&upright=false&gate=false&source=example", {method: "POST", body})).json();
+    const same = Math.abs(d.top_k[0].prob - r.confidence) < 1e-3 && d.top_k[0].label === r.pred;
+    $("liveOut").innerHTML = `Live: <b>${d.top_k[0].label}</b> ${pct(d.top_k[0].prob)} in ${d.latency_ms} ms · ` +
+      `<span class="pill ${same ? "" : "warn"}">${same ? "matches the saved prediction" : "differs from the saved prediction"}</span>`;
+  };
+}
+$("modalClose").onclick = () => $("modal").close();
+$("modal").addEventListener("click", e => { if (e.target === $("modal")) $("modal").close(); });
+
+/* ---------------- errors ---------------- */
+async function initErrors() {
+  const [errs, d] = await Promise.all([api("/api/errors"), api("/api/run/conf_sgd_strong_seed2")]);
+  const byPath = Object.fromEntries(d.rows.map(r => [r.path, r]));
+  const labelled = errs.filter(e => e.cause);
+  const names = {other_fruit_present: "another fruit really in the photo", tiny_or_partial: "tiny, cut or peeled fruit",
+                 unusual_color: "unusual colour", distractor: "distractor (not a fruit / a picture)"};
+  const counts = {};
+  labelled.forEach(e => counts[e.cause] = (counts[e.cause] || 0) + 1);
+  $("causeStats").innerHTML = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) =>
+    `<div class="card stat"><div class="num">${n}</div><div class="lbl">${names[c] || c}</div></div>`).join("") +
+    `<div class="card stat"><div class="num warn">0</div><div class="lbl">clear single whole fruit</div></div>`;
+  const rows = labelled.map(e => byPath[e.path]);
+  $("errGallery").innerHTML = rows.map((r, i) => tile(r, i, "conf_sgd_strong_seed2",
+    `<br><span class="pill warn" style="margin-top:4px">${names[labelled[i].cause] || labelled[i].cause}</span>`)).join("");
+  $("errGallery").onclick = e => { const t = e.target.closest(".tile"); if (t) openPhoto(rows[+t.dataset.i], "conf_sgd_strong_seed2"); };
+}
+
+/* ---------------- experiments ---------------- */
+async function initExperiments() {
+  const [rows, md] = await Promise.all([api("/api/experiments"), fetch("/api/experiments.md").then(r => r.text())]);
+  const exps = [...new Set(rows.map(r => r.exp))];
+  $("expSel").innerHTML += exps.map(e => `<option>${e}</option>`).join("");
+  const render = () => {
+    const v = $("expSel").value, shown = rows.filter(r => !v || r.exp === v);
+    $("expTable").innerHTML = `<tr><th>run</th><th>exp</th><th>optimizer</th><th class="num">lr</th><th>aug</th><th class="num">seed</th>
+      <th class="num">best epoch</th><th class="num">val macro-F1</th><th class="num">dev recall</th><th class="num">score</th></tr>` +
+      shown.map(r => `<tr class="${r.run.startsWith("conf_sgd_strong") ? "final" : ""}"><td>${esc(r.run)}</td><td>${esc(r.exp)}</td><td>${esc(r.optim)}${+r.lpft ? " + LP-FT " + r.lpft : ""}${+r.head_lr_mult !== 1 ? " · head lr ×" + (+r.head_lr_mult) : ""}${r.schedule === "cosine" ? " · cosine" : ""}</td>
+        <td class="num">${r.lr}</td><td>${esc(r.aug)}</td><td class="num">${r.seed}</td><td class="num">${r.best_epoch}</td>
+        <td class="num">${f3(r.best_val_f1)}</td><td class="num">${f3(r.dev_recall)}</td><td class="num">${f3(r.score)}</td></tr>`).join("");
+  };
+  $("expSel").onchange = render; render();
+  $("expMd").innerHTML = markdown(md);
+}
+
+function markdown(src) {  // small renderer for EXPERIMENTS.md: headings, lists, tables, bold, code
+  const inline = s => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+  const out = [], lines = src.split("\n");
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^#{1,3} /.test(l)) { const n = l.match(/^#+/)[0].length; out.push(`<h${n}>${inline(l.slice(n + 1))}</h${n}>`); }
+    else if (l.startsWith("|")) {
+      const rows = []; while (i < lines.length && lines[i].startsWith("|")) rows.push(lines[i++]); i--;
+      const cells = r => r.split("|").slice(1, -1).map(c => inline(c.trim()));
+      out.push(`<div class="scroll"><table><tr>${cells(rows[0]).map(c => `<th>${c}</th>`).join("")}</tr>` +
+        rows.slice(2).map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join("")}</tr>`).join("") + "</table></div>");
+    } else if (/^\s*[-*] /.test(l)) {
+      const items = []; while (i < lines.length && /^\s*[-*] /.test(lines[i])) items.push(lines[i++].replace(/^\s*[-*] /, "")); i--;
+      out.push("<ul>" + items.map(x => `<li>${inline(x)}</li>`).join("") + "</ul>");
+    } else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  return out.join("\n");
+}
+
+/* ---------------- history ---------------- */
+async function loadHistory() {
+  const d = await (await fetch("/api/history")).json();
+  const s = d.stats;
+  $("histStats").innerHTML = [[s.total, "predictions made on this site"], [s.not_sure, "answered \"not sure\" or \"not a fruit\""], [s.photos_saved, "photos saved with consent"]]
+    .map(([n, l]) => `<div class="card stat"><div class="num">${n}</div><div class="lbl">${l}</div></div>`).join("");
+  $("histTable").innerHTML = `<tr><th>#</th><th>time</th><th>photo</th><th>file</th><th>source</th><th>answer</th><th>top-3</th><th></th></tr>` +
+    (d.items.map(h => `<tr><td>${h.id}</td><td>${new Date(h.created * 1000).toLocaleString()}</td>
+      <td>${h.photo_saved ? `<img src="/history/${h.id}.jpg" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:6px">` : '<span class="hint">not saved</span>'}</td>
+      <td>${esc(h.filename)}</td><td>${esc(h.source)}</td>
+      <td><span class="pill ${h.confident ? "" : "warn"}">${esc(h.answer)}</span></td>
+      <td class="hint">${h.top_k.map(t => `${t.label} ${pct(t.prob)}`).join(" · ")}</td>
+      <td><button data-del="${h.id}" aria-label="Delete prediction ${h.id}">Delete</button></td></tr>`).join("")
+     || `<tr><td colspan="8" class="hint">No predictions yet. Try the model first.</td></tr>`);
+  $("histTable").onclick = async e => {
+    const b = e.target.closest("button[data-del]"); if (!b) return;
+    await fetch("/api/history/" + b.dataset.del, {method: "DELETE"}); loadHistory();
+  };
+}
+
+route();
+</script>
+</body>
+</html>
